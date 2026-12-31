@@ -11,7 +11,7 @@ OUT=app/build/manual
 rm -rf "$OUT"; mkdir -p "$OUT/res" "$OUT/classes"
 "$BT/aapt2" compile --dir app/src/main/res -o "$OUT/res.zip"
 "$BT/aapt2" link -o "$OUT/base.apk" -I "$ANDROID_JAR" \
-  --manifest app/src/main/AndroidManifest.xml \
+  --manifest app/src/main/AndroidManifest.xml -A app/src/main/assets \
   --java "$OUT/gen" --min-sdk-version 26 --target-sdk-version 35 \
   --version-code 2 --version-name 1.1.0 "$OUT/res.zip"
 mkdir -p "$OUT/gen-classes"

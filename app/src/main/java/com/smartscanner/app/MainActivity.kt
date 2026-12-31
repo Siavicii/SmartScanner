@@ -55,8 +55,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        fontRegular = runCatching { resources.getFont(R.font.vazirmatn_regular) }.getOrDefault(Typeface.DEFAULT)
-        fontBold = runCatching { resources.getFont(R.font.vazirmatn_bold) }.getOrDefault(Typeface.DEFAULT_BOLD)
+        fontRegular = runCatching { Typeface.createFromAsset(assets, "fonts/vazirmatn_regular.ttf") }.getOrDefault(Typeface.DEFAULT)
+        fontBold = runCatching { Typeface.createFromAsset(assets, "fonts/vazirmatn_bold.ttf") }.getOrDefault(Typeface.DEFAULT_BOLD)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
