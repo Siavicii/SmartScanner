@@ -6,8 +6,8 @@ class Strings(val fa: Boolean) {
         if (!fa) n.toString()
         else n.toString().map { c -> if (c in '0'..'9') "۰۱۲۳۴۵۶۷۸۹"[c - '0'] else c }.joinToString("")
 
-    val appTitle get() = if (fa) "اسکنر هوشمند" else "Smart Scanner"
-    val appSubtitle get() = if (fa) "بهترین لوکیشن و پروتکل Windscribe روی اینترنت تو" else "Best Windscribe location & protocol on your network"
+    val appTitle get() = "Smart Scanner"
+    val appSubtitle get() = if (fa) "بهترین لوکیشن و پروتکل \u2066Windscribe\u2069" else "Best Windscribe location & protocol on your network"
     val langButton get() = if (fa) "EN" else "فا"
     val tabScan get() = if (fa) "اسکن" else "Scan"
     val tabLocations get() = if (fa) "لوکیشن‌ها" else "Locations"
@@ -80,15 +80,15 @@ class Strings(val fa: Boolean) {
 
     val guideTitle get() = if (fa) "تنظیم Windscribe در ۴ قدم" else "Set up Windscribe in 4 steps"
     val guideSteps: List<String> get() = if (fa) listOf(
-        "۱) VPN را خاموش کن و اینجا «شروع اسکن هوشمند» را بزن.",
-        "۲) «بهترین ترکیب پیشنهادی» را ببین: لوکیشن + پروتکل + پورت.",
-        "۳) در Windscribe: ‏Settings ← Connection؛ پروتکل و پورت را همان مقادیر بگذار.",
-        "۴) همان لوکیشن را انتخاب کن و Connect بزن. نشد؟ گزینه بعدی لیست را امتحان کن."
+        "VPN را خاموش کن و اینجا «شروع اسکن هوشمند» را بزن.",
+        "«بهترین ترکیب پیشنهادی» را ببین: لوکیشن، پروتکل و پورت.",
+        "در \u2066Windscribe\u2069 به \u2066Settings \u2190 Connection\u2069 برو؛ پروتکل و پورت را همان مقادیر بگذار.",
+        "همان لوکیشن را انتخاب کن و \u2066Connect\u2069 بزن. نشد؟ گزینه بعدی لیست را امتحان کن."
     ) else listOf(
-        "1) Turn your VPN off and tap “Start smart scan” here.",
-        "2) Note the “Best recommended combination”: location + protocol + port.",
-        "3) In Windscribe: Settings → Connection; set that protocol and port.",
-        "4) Pick that location and tap Connect. Failed? Try the next option in the list."
+        "Turn your VPN off and tap “Start smart scan” here.",
+        "Note the “Best recommended combination”: location + protocol + port.",
+        "In Windscribe: Settings → Connection; set that protocol and port.",
+        "Pick that location and tap Connect. Failed? Try the next option in the list."
     )
     val guideNote get() = if (fa) "نکته: در شبکه‌های محدود Stealth یا WStunnel روی ۴۴۳ معمولاً بهتر است؛ WireGuard سریع‌تر است اگر UDP باز باشد. هر وقت اینترنتت عوض شد دوباره اسکن کن. اندروید اجازه نمی‌دهد این برنامه Windscribe را خودش وصل کند؛ تنظیم نهایی دستی است."
         else "Tip: on restricted networks Stealth or WStunnel on 443 usually works best; WireGuard is faster if UDP is open. Re-scan whenever your network changes. Android does not let this app connect Windscribe for you; the final setup is manual."

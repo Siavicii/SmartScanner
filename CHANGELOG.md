@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+- Material 3 UI redesign after on-device review of v1.2.0: proper type scale, 4dp spacing grid, proportionate cards/badges/buttons, standard bottom navigation bar, ripple feedback, 48dp touch targets, higher-contrast secondary text
+- Fixed header clipped by the status bar (edge-to-edge window insets, Android 15)
+- Fixed RTL guide: step numbers are separate circular badges, mixed Persian/English text isolated (no bidi reordering)
+- New symmetric launcher icon: lime shield + radar on black, inside the adaptive safe zone, monochrome + round + all densities
+- App name is now "Smart Scanner" in English in the header and launcher, in both languages
+- 21 unit tests (4 new design-token/RTL/contrast tests); still only INTERNET + ACCESS_NETWORK_STATE, backup off
+
 ## 1.2.0
 - SmartProxy-style UI: pure black background, lime #C6FF00 accent, dark cards, pill bottom nav and lime pill scan button
 - New launcher icon inspired by SmartProxy (black shield + radar nodes on lime), adaptive + monochrome + all densities

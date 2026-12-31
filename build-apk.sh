@@ -13,7 +13,7 @@ rm -rf "$OUT"; mkdir -p "$OUT/res" "$OUT/classes"
 "$BT/aapt2" link -o "$OUT/base.apk" -I "$ANDROID_JAR" \
   --manifest app/src/main/AndroidManifest.xml -A app/src/main/assets \
   --java "$OUT/gen" --min-sdk-version 26 --target-sdk-version 35 \
-  --version-code 3 --version-name 1.2.0 "$OUT/res.zip"
+  --version-code 4 --version-name 1.3.0 "$OUT/res.zip"
 mkdir -p "$OUT/gen-classes"
 "$JAVA_HOME/bin/javac" -classpath "$ANDROID_JAR:$OUT/gen-classes" -d "$OUT/gen-classes" $(find "$OUT/gen" -name "*.java")
 "$KOTLINC_HOME/bin/kotlinc" -classpath "$ANDROID_JAR:$OUT/gen-classes" -jvm-target 17 \
@@ -28,12 +28,12 @@ cd "$OUT"
 zip -q base.apk classes.dex
 "$BT/zipalign" -f 4 base.apk aligned.apk
 # Signing credentials from keystore.properties (git-ignored)
-STORE_FILE=$(grep '^storeFile=' ../../../keystore.properties | cut -d= -f2-)
-STORE_PASS=$(grep '^storePassword=' ../../../keystore.properties | cut -d= -f2-)
-KEY_ALIAS=$(grep '^keyAlias=' ../../../keystore.properties | cut -d= -f2-)
-KEY_PASS=$(grep '^keyPassword=' ../../../keystore.properties | cut -d= -f2-)
+STORE_FILE=$(grep '^storeFile=' ../../../../keystore.properties | cut -d= -f2-)
+STORE_PASS=$(grep '^storePassword=' ../../../../keystore.properties | cut -d= -f2-)
+KEY_ALIAS=$(grep '^keyAlias=' ../../../../keystore.properties | cut -d= -f2-)
+KEY_PASS=$(grep '^keyPassword=' ../../../../keystore.properties | cut -d= -f2-)
 "$BT/apksigner" sign --ks "$STORE_FILE" --ks-pass "pass:$STORE_PASS" \
   --ks-key-alias "$KEY_ALIAS" --key-pass "pass:$KEY_PASS" \
-  --out SmartScanner-v1.2.0.apk aligned.apk
-"$BT/apksigner" verify --verbose SmartScanner-v1.2.0.apk
-ls -lh SmartScanner-v1.2.0.apk
+  --out SmartScanner-v1.3.0.apk aligned.apk
+"$BT/apksigner" verify --verbose SmartScanner-v1.3.0.apk
+ls -lh SmartScanner-v1.3.0.apk
