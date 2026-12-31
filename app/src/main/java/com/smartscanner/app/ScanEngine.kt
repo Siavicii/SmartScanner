@@ -1,0 +1,210 @@
+package com.smartscanner.app
+
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.URL
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
+import kotlin.math.roundToLong
+
+enum class Transport { TCP, TLS, UDP_DNS, UDP }
+
+data class Combo(
+    val protocol: String,
+    val port: Int,
+    val transport: Transport,
+    val host: String,
+    val noteFa: String
+) {
+    val id: String get() = "$protocol-$port-$transport"
+}
+
+data class ScanResult(
+    val combo: Combo,
+    val ok: Boolean,
+    val latencyMs: Long?,
+    val detailFa: String,
+    val score: Int
+)
+
+object Combos {
+    // Indicative probes: public, well-known endpoints only.
+    val all: List<Combo> = listOf(
+        Combo("Stealth", 443, Transport.TLS, "cp.cloudflare.com", "مثل ترافیک HTTPS معمولی؛ معمولاً بهترین گزینه در شبکه‌های محدود"),
+        Combo("WStunnel", 443, Transport.TLS, "cp.cloudflare.com", "تونل روی وب‌سوکت/HTTPS"),
+        Combo("Stealth", 80, Transport.TCP, "cp.cloudflare.com", "پورت وب معمولی"),
+        Combo("WireGuard", 443, Transport.UDP, "1.1.1.1", "سریع‌ترین پروتکل، اگر UDP باز باشد"),
+        Combo("WireGuard", 53, Transport.UDP_DNS, "1.1.1.1", "پورت DNS؛ گاهی از فیلتر رد می‌شود"),
+        Combo("WireGuard", 51820, Transport.UDP, "1.1.1.1", "پورت پیش‌فرض WireGuard"),
+        Combo("IKEv2", 500, Transport.UDP, "1.1.1.1", "پورت استاندارد IKEv2"),
+        Combo("IKEv2", 4500, Transport.UDP, "1.1.1.1", "NAT-T برای IKEv2"),
+        Combo("OpenVPN", 443, Transport.TCP, "cp.cloudflare.com", "TCP روی ۴۴۳؛ کندتر ولی پایدار"),
+        Combo("OpenVPN", 1194, Transport.UDP, "1.1.1.1", "پورت پیش‌فرض OpenVPN")
+    )
+}
+
+object Ranking {
+    fun score(ok: Boolean, latencyMs: Long?, transport: Transport): Int {
+        if (!ok || latencyMs == null) return 0
+        val base = when {
+            latencyMs < 80 -> 100
+            latencyMs < 150 -> 90
+            latencyMs < 300 -> 75
+            latencyMs < 600 -> 55
+            latencyMs < 1200 -> 35
+            else -> 15
+        }
+        // TLS/TCP probes are conclusive; UDP silence is inconclusive, so cap its score.
+        return if (transport == Transport.UDP) minOf(base, 60) else base
+    }
+
+    fun rank(results: List<ScanResult>): List<ScanResult> =
+        results.sortedWith(compareByDescending<ScanResult> { it.score }
+            .thenBy { it.latencyMs ?: Long.MAX_VALUE })
+}
+
+object Probe {
+    private const val TIMEOUT_MS = 3500
+
+    fun run(combo: Combo): ScanResult {
+        val start = System.nanoTime()
+        return try {
+            val detail = when (combo.transport) {
+                Transport.TCP -> tcp(combo)
+                Transport.TLS -> tls(combo)
+                Transport.UDP_DNS -> udpDns(combo)
+                Transport.UDP -> udp(combo)
+            }
+            val ms = (System.nanoTime() - start) / 1_000_000
+            ScanResult(combo, true, ms, detail, Ranking.score(true, ms, combo.transport))
+        } catch (e: Exception) {
+            ScanResult(combo, false, null, "پاسخی نیامد (${e.javaClass.simpleName})", 0)
+        }
+    }
+
+    private fun tcp(combo: Combo): String {
+        Socket().use { s ->
+            s.connect(InetSocketAddress(combo.host, combo.port), TIMEOUT_MS)
+        }
+        return "اتصال TCP برقرار شد"
+    }
+
+    private fun tls(combo: Combo): String {
+        val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
+        (factory.createSocket() as SSLSocket).use { s ->
+            s.connect(InetSocketAddress(combo.host, combo.port), TIMEOUT_MS)
+            s.soTimeout = TIMEOUT_MS
+            s.startHandshake()
+        }
+        return "دست‌دادن TLS موفق بود"
+    }
+
+    private fun udpDns(combo: Combo): String {
+        // Minimal DNS A query for example.com; a reply proves UDP/53 passes.
+        val query = byteArrayOf(
+            0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            7, 'e'.code.toByte(), 'x'.code.toByte(), 'a'.code.toByte(), 'm'.code.toByte(),
+            'p'.code.toByte(), 'l'.code.toByte(), 'e'.code.toByte(),
+            3, 'c'.code.toByte(), 'o'.code.toByte(), 'm'.code.toByte(),
+            0, 0, 1, 0, 1
+        )
+        DatagramSocket().use { s ->
+            s.soTimeout = TIMEOUT_MS
+            val addr = InetAddress.getByName(combo.host)
+            s.send(DatagramPacket(query, query.size, addr, combo.port))
+            val buf = ByteArray(512)
+            val resp = DatagramPacket(buf, buf.size)
+            s.receive(resp)
+            if (resp.length < 12) throw IllegalStateException("short dns reply")
+        }
+        return "پاسخ DNS آمد؛ UDP روی ۵۳ باز است"
+    }
+
+    private fun udp(combo: Combo): String {
+        // UDP has no handshake and public servers ignore unknown payloads, so
+        // silence proves nothing. We only report "no ICMP refusal seen" style
+        // inconclusive success if send works and no PortUnreachable arrives.
+        DatagramSocket().use { s ->
+            s.soTimeout = 1200
+            s.connect(InetAddress.getByName(combo.host), combo.port)
+            val payload = byteArrayOf(0)
+            s.send(DatagramPacket(payload, payload.size))
+            try {
+                val buf = ByteArray(64)
+                s.receive(DatagramPacket(buf, buf.size))
+                return "پاسخ UDP آمد"
+            } catch (e: java.net.PortUnreachableException) {
+                throw e
+            } catch (e: java.net.SocketTimeoutException) {
+                return "سکوت UDP؛ قطعی نیست، در Windscribe امتحان شود"
+            }
+        }
+    }
+}
+
+data class NetInfo(val ip: String, val isp: String, val country: String)
+
+object NetCheck {
+    private fun get(url: String, timeoutMs: Int = 6000): String {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = timeoutMs
+        conn.readTimeout = timeoutMs
+        conn.setRequestProperty("User-Agent", "SmartScanner/1.0")
+        return try {
+            BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).readText()
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun field(json: String, key: String): String =
+        Regex("\"$key\"\\s*:\\s*\"([^\"]*)\"").find(json)?.groupValues?.get(1) ?: ""
+
+    fun netInfo(): NetInfo? {
+        // HTTPS only; user-initiated. Two public providers, first success wins.
+        runCatching {
+            val j = get("https://ipapi.co/json/")
+            val ip = field(j, "ip")
+            if (ip.isNotEmpty()) return NetInfo(ip, field(j, "org"), field(j, "country_name"))
+        }
+        runCatching {
+            val j = get("https://ipinfo.io/json")
+            val ip = field(j, "ip")
+            if (ip.isNotEmpty()) return NetInfo(ip, field(j, "org"), field(j, "country"))
+        }
+        return null
+    }
+
+    /** Downloads ~2 MB from Cloudflare and returns Mbps, or null on failure. */
+    fun speedMbps(): Double? = runCatching {
+        val bytes = 2_000_000
+        val conn = URL("https://speed.cloudflare.com/__down?bytes=$bytes")
+            .openConnection() as HttpURLConnection
+        conn.connectTimeout = 8000
+        conn.readTimeout = 15000
+        conn.setRequestProperty("User-Agent", "SmartScanner/1.0")
+        try {
+            val start = System.nanoTime()
+            var read = 0L
+            conn.inputStream.use { input ->
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    read += n
+                }
+            }
+            val secs = (System.nanoTime() - start) / 1e9
+            if (secs <= 0 || read == 0L) null
+            else ((read * 8.0 / secs) / 1_000_000.0 * 10).roundToLong() / 10.0
+        } finally {
+            conn.disconnect()
+        }
+    }.getOrNull()
+}
