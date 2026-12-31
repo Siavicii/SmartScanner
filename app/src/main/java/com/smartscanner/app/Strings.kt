@@ -27,6 +27,7 @@ class Strings(val fa: Boolean) {
     val startScan get() = if (fa) "شروع اسکن هوشمند" else "Start smart scan"
     val scanning get() = if (fa) "در حال اسکن…" else "Scanning…"
     val scanAgain get() = if (fa) "اسکن دوباره" else "Scan again"
+    val scanError get() = if (fa) "اسکن کامل نشد؛ اینترنت را بررسی کن و دوباره بزن." else "Scan did not finish; check your connection and try again."
     fun testingProtocol(p: String) = if (fa) "تست پروتکل $p" else "Testing $p"
     fun checkingLocation(c: String) = if (fa) "بررسی لوکیشن $c" else "Checking $c"
     fun progress(done: Int, total: Int) = "${num(done)} / ${num(total)}"

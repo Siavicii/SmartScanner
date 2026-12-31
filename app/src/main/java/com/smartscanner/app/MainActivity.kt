@@ -49,7 +49,8 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 
 class MainActivity : Activity() {
-    private val executor = Executors.newFixedThreadPool(8)
+    private val executor = Executors.newFixedThreadPool(4)
+    private val probePool = Executors.newFixedThreadPool(12)
     private lateinit var content: LinearLayout
     private lateinit var tabBar: LinearLayout
     private var tab = 0
@@ -121,9 +122,10 @@ class MainActivity : Activity() {
         root.addView(scroll)
         tabBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(surface)
-            setPadding(dp(UiTokens.GAP_S), dp(UiTokens.GAP_S), dp(UiTokens.GAP_S), dp(UiTokens.GAP_S))
+            background = shape(surface, 32, outline)
+            setPadding(dp(6), dp(6), dp(6), dp(6))
             layoutParams = LinearLayout.LayoutParams(-1, -2)
+                .apply { setMargins(dp(12), dp(4), dp(12), dp(10)) }
         }
         root.addView(tabBar)
         setContentView(root)
@@ -139,12 +141,13 @@ class MainActivity : Activity() {
     private fun header(): View {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(UiTokens.MARGIN), dp(UiTokens.GAP), dp(UiTokens.MARGIN), dp(UiTokens.GAP_S))
         }
         box.addView(ImageView(this).apply {
-            setImageResource(R.mipmap.ic_launcher)
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+            setImageResource(R.drawable.ic_header)
+            layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         })
         val texts = LinearLayout(this).apply {
@@ -152,14 +155,14 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
             setPadding(dp(UiTokens.GAP), 0, dp(UiTokens.GAP), 0)
         }
-        texts.addView(text(s.appTitle, UiTokens.TITLE, onSurface, bold = true, singleLine = true))
+        texts.addView(text(s.appTitle, 22f, onSurface, bold = true, singleLine = true).apply { textDirection = View.TEXT_DIRECTION_LTR })
         texts.addView(text(s.appSubtitle, UiTokens.BODY_S, secondary, singleLine = true))
         box.addView(texts)
         box.addView(Button(this).apply {
             text = s.langButton; textSize = UiTokens.BODY; typeface = fontBold; isAllCaps = false
-            setTextColor(lime); background = ripple(surfaceHi, 24, outline)
+            setTextColor(onSurface); background = ripple(surfaceHi, 23, outline)
             minWidth = dp(UiTokens.TOUCH); minHeight = dp(UiTokens.TOUCH)
-            layoutParams = LinearLayout.LayoutParams(dp(52), dp(UiTokens.TOUCH))
+            layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
             contentDescription = if (s.fa) "Switch to English" else "تغییر به فارسی"
             setOnClickListener {
                 val newFa = !s.fa
@@ -172,22 +175,29 @@ class MainActivity : Activity() {
 
     private fun buildTabs() {
         tabBar.removeAllViews()
+        val icons = listOf(R.drawable.ic_nav_scan, R.drawable.ic_nav_locations, R.drawable.ic_nav_guide, R.drawable.ic_nav_privacy)
         listOf(s.tabScan, s.tabLocations, s.tabGuide, s.tabPrivacy).forEachIndexed { i, label ->
             val selected = i == tab
-            tabBar.addView(Button(this).apply {
-                text = label; textSize = UiTokens.BODY_S
-                typeface = if (selected) fontBold else fontRegular
-                isAllCaps = false; minHeight = dp(UiTokens.TOUCH)
-                setPadding(dp(4), 0, dp(4), 0)
-                maxLines = 1
-                setTextColor(if (selected) Color.BLACK else secondary)
-                background = ripple(if (selected) lime else Color.TRANSPARENT, 24)
-                layoutParams = LinearLayout.LayoutParams(0, dp(UiTokens.TOUCH), 1f)
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                background = ripple(if (selected) Color.WHITE else Color.TRANSPARENT, 28)
+                layoutParams = LinearLayout.LayoutParams(0, dp(56), 1f)
                     .apply { setMargins(dp(2), 0, dp(2), 0) }
                 contentDescription = label
                 isSelected = selected
+                isClickable = true; isFocusable = true
                 setOnClickListener { if (tab != i) { tab = i; buildTabs(); showTab() } }
+            }
+            item.addView(ImageView(this).apply {
+                setImageResource(icons[i])
+                setColorFilter(if (selected) Color.BLACK else secondary)
+                layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             })
+            item.addView(text(label, 11f, if (selected) Color.BLACK else secondary, bold = selected, singleLine = true)
+                .apply { gravity = Gravity.CENTER })
+            tabBar.addView(item)
         }
     }
 
@@ -252,6 +262,72 @@ class MainActivity : Activity() {
         layoutParams = LinearLayout.LayoutParams(-1, dp(h))
     }
 
+
+    /** SmartProxy-style dot matrix header decoration. */
+    private fun dotGrid(): View = object : View(this) {
+        private val paint = android.graphics.Paint().apply { color = 0xFF2A2A2E.toInt(); isAntiAlias = true }
+        override fun onMeasure(w: Int, h: Int) {
+            val width = MeasureSpec.getSize(w)
+            setMeasuredDimension(width, dp(72))
+        }
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            val cols = 18; val rows = 5
+            val stepX = width.toFloat() / cols; val stepY = height.toFloat() / rows
+            for (r in 0 until rows) for (c in 0 until cols)
+                canvas.drawCircle(stepX * (c + 0.5f), stepY * (r + 0.5f), dp(3).toFloat(), paint)
+        }
+    }.apply { layoutParams = LinearLayout.LayoutParams(-1, dp(72)) }
+
+    private fun chipsRow(): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+                .apply { setMargins(0, dp(UiTokens.GAP), 0, dp(UiTokens.GAP_S)) }
+        }
+        listOf(
+            if (s.fa) "${s.num(14)} لوکیشن" else "14 locations",
+            if (s.fa) "${s.num(10)} پروتکل/پورت" else "10 protocol/ports",
+            if (s.fa) "هوش روی گوشی" else "On-device AI"
+        ).forEach { label ->
+            row.addView(text(label, UiTokens.LABEL, lime, bold = true, singleLine = true).apply {
+                background = shape(surface, 20, outline)
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                    .apply { setMargins(dp(3), 0, dp(3), 0) }
+            })
+        }
+        return row
+    }
+
+    private fun statCards(): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+        }
+        fun stat(label: String, value: String, sub: String): View {
+            val c = card()
+            c.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                .apply { setMargins(dp(3), dp(4), dp(3), dp(4)) }
+            c.addView(text(label, UiTokens.LABEL, secondary, bold = true, singleLine = true))
+            c.addView(text(value, 24f, onSurface, bold = true, singleLine = true))
+            c.addView(body(sub, UiTokens.BODY_S))
+            return c
+        }
+        val bestLoc = lastLocations.firstOrNull { it.reachable }
+        val best = lastBest
+        row.addView(stat(
+            if (s.fa) "بهترین لوکیشن" else "BEST LOCATION",
+            bestLoc?.let { "${it.location.flag} ${countryName(it.location)}" } ?: "—",
+            bestLoc?.let { "${s.num(it.likelihood)}${if (s.fa) "٪" else "%"}" }
+                ?: if (s.fa) "بعد از اسکن" else "after scan"))
+        row.addView(stat(
+            if (s.fa) "بهترین پروتکل" else "BEST PROTOCOL",
+            best?.combo?.protocol ?: "—",
+            best?.let { s.portLabel(it.combo.port) } ?: if (s.fa) "بعد از اسکن" else "after scan"))
+        return row
+    }
+
     private fun networkType(): String {
         val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return s.netNone
@@ -283,6 +359,7 @@ class MainActivity : Activity() {
 
     private fun showScan() {
         content.removeAllViews()
+        content.addView(dotGrid())
         val netCard = card()
         netCard.addView(row(
             text(s.currentNetwork, UiTokens.BODY_S, secondary, bold = true),
@@ -330,9 +407,9 @@ class MainActivity : Activity() {
         scanButton = Button(this).apply {
             text = if (lastLocations.isEmpty()) s.startScan else s.scanAgain
             textSize = UiTokens.TITLE_S; typeface = fontBold; isAllCaps = false
-            setTextColor(Color.BLACK); background = ripple(lime, 28)
-            minHeight = dp(56)
-            layoutParams = LinearLayout.LayoutParams(-1, dp(56))
+            setTextColor(Color.BLACK); background = ripple(Color.WHITE, 30)
+            minHeight = dp(60)
+            layoutParams = LinearLayout.LayoutParams(-1, dp(60))
                 .apply { setMargins(0, dp(UiTokens.GAP), 0, dp(UiTokens.GAP_S)) }
             setOnClickListener { runScan() }
         }
@@ -347,6 +424,8 @@ class MainActivity : Activity() {
         content.addView(progressBar)
         progressLabel = body("", UiTokens.BODY_S)
         content.addView(progressLabel)
+        content.addView(chipsRow())
+        content.addView(statCards())
         if (lastLocations.isNotEmpty()) renderResultsInto(content)
     }
 
@@ -366,13 +445,14 @@ class MainActivity : Activity() {
             }
         }
         executor.execute {
+          try {
             val now = System.currentTimeMillis()
             val history = loadHistory()
             val comboFutures = Combos.all.map { c ->
-                executor.submit<ScanResult> { Probe.run(c).also { tick(s.testingProtocol(c.protocol)) } }
+                probePool.submit<ScanResult> { Probe.run(c).also { tick(s.testingProtocol(c.protocol)) } }
             }
-            val infoFuture = executor.submit<NetInfo?> { NetCheck.netInfo() }
-            val speedFuture = executor.submit<Double?> { NetCheck.speedMbps() }
+            val infoFuture = probePool.submit<NetInfo?> { NetCheck.netInfo() }
+            val speedFuture = probePool.submit<Double?> { NetCheck.speedMbps() }
             val rawResults = comboFutures.map { it.get() }
             val reasons = mutableMapOf<String, Adjusted>()
             val results = Ranking.rank(rawResults.map { r ->
@@ -382,7 +462,7 @@ class MainActivity : Activity() {
             })
             val bestScore = results.firstOrNull { it.ok }?.score ?: 0
             val locFutures = Locations.all.map { loc ->
-                executor.submit<LocationResult> {
+                probePool.submit<LocationResult> {
                     LocationProbe.run(loc, bestScore).also { tick(s.checkingLocation(countryName(loc))) }
                 }
             }
@@ -418,6 +498,14 @@ class MainActivity : Activity() {
                 scanButton.text = s.scanAgain
                 renderResultsInto(content)
             }
+          } catch (e: Exception) {
+            runOnUiThread {
+                progressBar.visibility = View.GONE
+                progressLabel.text = s.scanError
+                scanButton.isEnabled = true
+                scanButton.text = s.scanAgain
+            }
+          }
         }
     }
 
@@ -553,7 +641,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        executor.shutdownNow()
+        executor.shutdownNow(); probePool.shutdownNow()
         super.onDestroy()
     }
 }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Header logo: lime rounded square + black radar (never load adaptive icon in-app) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#C6FF00" android:pathData="M24,4 H84 A20,20 0 0,1 104,24 V84 A20,20 0 0,1 84,104 H24 A20,20 0 0,1 4,84 V24 A20,20 0 0,1 24,4 Z"/>
+    <path android:strokeColor="#000000" android:strokeWidth="7" android:fillColor="#00000000" android:pathData="M24,64 A30,30 0 0,1 84,64"/>
+    <path android:strokeColor="#000000" android:strokeWidth="7" android:fillColor="#00000000" android:pathData="M35,64 A19,19 0 0,1 73,64"/>
+    <path android:strokeColor="#000000" android:strokeWidth="7" android:strokeLineCap="round" android:pathData="M54,64 L71,47"/>
+    <path android:fillColor="#000000" android:pathData="M48,64 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 Z"/>
+    <path android:strokeColor="#000000" android:strokeWidth="6" android:strokeLineCap="round" android:pathData="M26,82 L82,82"/>
+</vector>

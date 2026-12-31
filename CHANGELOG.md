@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0
+- Fixed launcher icon showing the default Android robot: v1.3.0 adaptive-icon vectors contained invalid arc path data for circles, so the icon failed to inflate; new lime/black radar icon with valid two-arc circles, adaptive + round + monochrome + PNG all densities, verified inside the APK
+- Fixed app not working: header no longer loads the adaptive icon in-app (dedicated header vector), scan runs on separate probe pool with error handling so the button never stays stuck
+- UI rebuilt in the SmartProxy style from the reference screenshot: lime square logo + English title + circular language button, dot-matrix header, dark cards radius 20, white pill scan button, pill chips, two stat cards, floating pill bottom navigation with vector icons and white selected pill
+- 23 unit tests (2 new icon-regression tests); still only INTERNET + ACCESS_NETWORK_STATE, backup off
+
 ## 1.3.0
 - Material 3 UI redesign after on-device review of v1.2.0: proper type scale, 4dp spacing grid, proportionate cards/badges/buttons, standard bottom navigation bar, ripple feedback, 48dp touch targets, higher-contrast secondary text
 - Fixed header clipped by the status bar (edge-to-edge window insets, Android 15)

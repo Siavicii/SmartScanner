@@ -1,14 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Lime shield + radar on black; artwork inside the 66dp adaptive safe zone (21..87) -->
+<!-- Black radar on lime, inside adaptive safe zone. Circles use valid two-arc paths. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#C6FF00" android:pathData="M54,25 L77,35 L77,59 C77,72 67,80 54,86 C41,80 31,72 31,59 L31,35 Z"/>
-    <path android:fillColor="#000000" android:pathData="M54,34 L69,40.5 L69,58 C69,67.5 62.5,73.5 54,77.5 C45.5,73.5 39,67.5 39,58 L39,40.5 Z"/>
-    <path android:strokeColor="#C6FF00" android:strokeWidth="3" android:fillColor="#00000000" android:strokeLineCap="round"
-        android:pathData="M43,50 A14,14 0 0,1 65,50"/>
-    <path android:strokeColor="#C6FF00" android:strokeWidth="3" android:fillColor="#00000000" android:strokeLineCap="round"
-        android:pathData="M47,54 A8.5,8.5 0 0,1 61,54"/>
-    <path android:strokeColor="#C6FF00" android:strokeWidth="3" android:strokeLineCap="round"
-        android:pathData="M54,63 L65,48"/>
-    <path android:fillColor="#C6FF00" android:pathData="M54,60 a3,3 1,0 1,0 0.01,0 Z"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M64,47 a2.4,2.4 1,0 1,0 0.01,0 Z"/>
+    <path android:strokeColor="#000000" android:strokeWidth="6" android:fillColor="#00000000" android:pathData="M22,63 A32,32 0 0,1 86,63"/>
+    <path android:strokeColor="#000000" android:strokeWidth="6" android:fillColor="#00000000" android:pathData="M33,63 A21,21 0 0,1 75,63"/>
+    <path android:strokeColor="#000000" android:strokeWidth="6" android:strokeLineCap="round" android:pathData="M54,63 L73,44"/>
+    <path android:fillColor="#000000" android:pathData="M48,63 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 Z"/>
+    <path android:fillColor="#FFFFFF" android:strokeColor="#000000" android:strokeWidth="2" android:pathData="M64,48 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0 Z"/>
+    <path android:strokeColor="#000000" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M24,80 L84,80"/>
 </vector>

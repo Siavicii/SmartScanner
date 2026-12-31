@@ -13,7 +13,7 @@ rm -rf "$OUT"; mkdir -p "$OUT/res" "$OUT/classes"
 "$BT/aapt2" link -o "$OUT/base.apk" -I "$ANDROID_JAR" \
   --manifest app/src/main/AndroidManifest.xml -A app/src/main/assets \
   --java "$OUT/gen" --min-sdk-version 26 --target-sdk-version 35 \
-  --version-code 4 --version-name 1.3.0 "$OUT/res.zip"
+  --version-code 5 --version-name 2.0.0 "$OUT/res.zip"
 mkdir -p "$OUT/gen-classes"
 "$JAVA_HOME/bin/javac" -classpath "$ANDROID_JAR:$OUT/gen-classes" -d "$OUT/gen-classes" $(find "$OUT/gen" -name "*.java")
 "$KOTLINC_HOME/bin/kotlinc" -classpath "$ANDROID_JAR:$OUT/gen-classes" -jvm-target 17 \
@@ -34,6 +34,6 @@ KEY_ALIAS=$(grep '^keyAlias=' ../../../../keystore.properties | cut -d= -f2-)
 KEY_PASS=$(grep '^keyPassword=' ../../../../keystore.properties | cut -d= -f2-)
 "$BT/apksigner" sign --ks "$STORE_FILE" --ks-pass "pass:$STORE_PASS" \
   --ks-key-alias "$KEY_ALIAS" --key-pass "pass:$KEY_PASS" \
-  --out SmartScanner-v1.3.0.apk aligned.apk
-"$BT/apksigner" verify --verbose SmartScanner-v1.3.0.apk
-ls -lh SmartScanner-v1.3.0.apk
+  --out SmartScanner-v2.0.0.apk aligned.apk
+"$BT/apksigner" verify --verbose SmartScanner-v2.0.0.apk
+ls -lh SmartScanner-v2.0.0.apk
