@@ -13,12 +13,14 @@ rm -rf "$OUT"; mkdir -p "$OUT/res" "$OUT/classes"
 "$BT/aapt2" link -o "$OUT/base.apk" -I "$ANDROID_JAR" \
   --manifest app/src/main/AndroidManifest.xml \
   --java "$OUT/gen" --min-sdk-version 26 --target-sdk-version 35 \
-  --version-code 1 --version-name 1.0.0 "$OUT/res.zip"
-"$KOTLINC_HOME/bin/kotlinc" -classpath "$ANDROID_JAR" -jvm-target 17 \
+  --version-code 2 --version-name 1.1.0 "$OUT/res.zip"
+mkdir -p "$OUT/gen-classes"
+"$JAVA_HOME/bin/javac" -classpath "$ANDROID_JAR:$OUT/gen-classes" -d "$OUT/gen-classes" $(find "$OUT/gen" -name "*.java")
+"$KOTLINC_HOME/bin/kotlinc" -classpath "$ANDROID_JAR:$OUT/gen-classes" -jvm-target 17 \
   -d "$OUT/classes" \
-  app/src/main/java/com/smartscanner/app/ScanEngine.kt \
-  app/src/main/java/com/smartscanner/app/MainActivity.kt
+  app/src/main/java/com/smartscanner/app/*.kt
 # R8 shrink/obfuscate is handled by Gradle release builds; manual build uses d8.
+cp -r "$OUT/gen-classes/." "$OUT/classes/"
 (cd "$OUT/classes" && jar cf ../classes.jar .)
 "$BT/d8" --release --min-api 26 --lib "$ANDROID_JAR" \
   --output "$OUT" "$OUT/classes.jar" "$KOTLINC_HOME/lib/kotlin-stdlib.jar"
@@ -32,6 +34,6 @@ KEY_ALIAS=$(grep '^keyAlias=' ../../../keystore.properties | cut -d= -f2-)
 KEY_PASS=$(grep '^keyPassword=' ../../../keystore.properties | cut -d= -f2-)
 "$BT/apksigner" sign --ks "$STORE_FILE" --ks-pass "pass:$STORE_PASS" \
   --ks-key-alias "$KEY_ALIAS" --key-pass "pass:$KEY_PASS" \
-  --out SmartScanner-v1.0.0.apk aligned.apk
-"$BT/apksigner" verify --verbose SmartScanner-v1.0.0.apk
-ls -lh SmartScanner-v1.0.0.apk
+  --out SmartScanner-v1.1.0.apk aligned.apk
+"$BT/apksigner" verify --verbose SmartScanner-v1.1.0.apk
+ls -lh SmartScanner-v1.1.0.apk

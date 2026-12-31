@@ -1,0 +1,115 @@
+package com.smartscanner.app
+
+import java.net.InetSocketAddress
+import java.net.Socket
+
+/**
+ * Location likelihood estimation.
+ *
+ * Honest limits: this app has no Windscribe account access and cannot query
+ * Windscribe's real servers. Each location is estimated by probing a public,
+ * representative endpoint in/near that country (Ubuntu country archive
+ * mirrors, TCP/443) and combining reachability + latency with the best
+ * protocol result from the protocol scan. It is an احتمال اتصال (likelihood
+ * estimate), never a guarantee.
+ */
+data class ServerLocation(
+    val countryFa: String,
+    val cityFa: String,
+    val flag: String,
+    val probeHost: String,
+    /** Rough distance prior from Iran: 0 = near, 3 = far. Small weight only. */
+    val distanceTier: Int,
+    val noteFa: String
+)
+
+data class LocationResult(
+    val location: ServerLocation,
+    val reachable: Boolean,
+    val latencyMs: Long?,
+    /** 0..100 likelihood estimate. */
+    val likelihood: Int
+) {
+    val badgeFa: String get() = LocationRanking.badge(likelihood)
+}
+
+object Locations {
+    val all: List<ServerLocation> = listOf(
+        ServerLocation("ترکیه", "استانبول", "🇹🇷", "tr.archive.ubuntu.com", 0, "نزدیک‌ترین لوکیشن؛ معمولاً کمترین تأخیر از ایران"),
+        ServerLocation("امارات", "دبی", "🇦🇪", "ae.archive.ubuntu.com", 0, "نزدیک و سریع، ولی گاهی شلوغ"),
+        ServerLocation("هلند", "آمستردام", "🇳🇱", "nl.archive.ubuntu.com", 1, "یکی از پایدارترین لوکیشن‌های اروپایی"),
+        ServerLocation("آلمان", "فرانکفورت", "🇩🇪", "de.archive.ubuntu.com", 1, "سرورهای زیاد و مسیرهای متنوع"),
+        ServerLocation("فرانسه", "پاریس", "🇫🇷", "fr.archive.ubuntu.com", 1, "مسیر اروپایی خوب"),
+        ServerLocation("سوئیس", "زوریخ", "🇨🇭", "ch.archive.ubuntu.com", 1, "پایدار، گاهی کندتر"),
+        ServerLocation("اتریش", "وین", "🇦🇹", "at.archive.ubuntu.com", 1, "اروپای مرکزی، تأخیر مناسب"),
+        ServerLocation("لهستان", "ورشو", "🇵🇱", "pl.archive.ubuntu.com", 1, "گاهی از مسیرهای دیگر رد می‌شود"),
+        ServerLocation("سوئد", "استکهلم", "🇸🇪", "se.archive.ubuntu.com", 2, "شمال اروپا، تأخیر بیشتر"),
+        ServerLocation("انگلستان", "لندن", "🇬🇧", "gb.archive.ubuntu.com", 2, "مسیر خوب ولی دورتر"),
+        ServerLocation("کانادا", "تورنتو", "🇨🇦", "ca.archive.ubuntu.com", 3, "دور؛ فقط وقتی اروپا جواب نداد"),
+        ServerLocation("آمریکا شرق", "نیویورک", "🇺🇸", "us.archive.ubuntu.com", 3, "دور و پرتأخیر از ایران"),
+        ServerLocation("سنگاپور", "سنگاپور", "🇸🇬", "sg.archive.ubuntu.com", 2, "آسیا؛ گاهی مسیر جایگزین خوبی است"),
+        ServerLocation("ژاپن", "توکیو", "🇯🇵", "jp.archive.ubuntu.com", 3, "دور؛ گزینه آخر")
+    )
+}
+
+object LocationRanking {
+    fun badge(likelihood: Int): String = when {
+        likelihood >= 80 -> "خیلی محتمل"
+        likelihood >= 60 -> "محتمل"
+        likelihood >= 40 -> "متوسط"
+        likelihood > 0 -> "ضعیف"
+        else -> "بدون پاسخ"
+    }
+
+    /**
+     * @param bestProtocolScore 0..100 from the protocol scan; a location can
+     * only be as good as the protocol path that carries it.
+     */
+    fun likelihood(reachable: Boolean, latencyMs: Long?, distanceTier: Int, bestProtocolScore: Int): Int {
+        if (!reachable || latencyMs == null) return 0
+        val latencyScore = when {
+            latencyMs < 60 -> 100
+            latencyMs < 110 -> 90
+            latencyMs < 180 -> 78
+            latencyMs < 280 -> 62
+            latencyMs < 450 -> 45
+            latencyMs < 800 -> 30
+            else -> 15
+        }
+        val distancePenalty = distanceTier * 4
+        val combined = (latencyScore * 0.65 + bestProtocolScore * 0.35).toInt() - distancePenalty
+        return combined.coerceIn(5, 98)
+    }
+
+    fun rank(results: List<LocationResult>): List<LocationResult> =
+        results.sortedWith(
+            compareByDescending<LocationResult> { it.likelihood }
+                .thenBy { it.latencyMs ?: Long.MAX_VALUE }
+        )
+}
+
+object LocationProbe {
+    private const val TIMEOUT_MS = 3000
+
+    /** Two TCP connects to port 443; keeps the faster one. */
+    fun run(location: ServerLocation, bestProtocolScore: Int): LocationResult {
+        var best: Long? = null
+        repeat(2) {
+            val start = System.nanoTime()
+            runCatching {
+                Socket().use { s ->
+                    s.connect(InetSocketAddress(location.probeHost, 443), TIMEOUT_MS)
+                }
+                val ms = (System.nanoTime() - start) / 1_000_000
+                if (best == null || ms < best!!) best = ms
+            }
+        }
+        val reachable = best != null
+        return LocationResult(
+            location = location,
+            reachable = reachable,
+            latencyMs = best,
+            likelihood = LocationRanking.likelihood(reachable, best, location.distanceTier, bestProtocolScore)
+        )
+    }
+}

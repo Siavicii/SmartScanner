@@ -1,5 +1,11 @@
 # Smart Scanner — اسکنر هوشمند
 
+![Smart Scanner icon](docs/icon-512.png)
+
+**نسخه 1.1.0:** رابط مدرن متریال ۳ با فونت وزیرمتن، رتبه‌بندی لوکیشن‌های Windscribe بر اساس «احتمال اتصال» روی اینترنت فعلی، بهترین ترکیب پیشنهادی (لوکیشن + پروتکل + پورت) و آیکون اختصاصی سپر و رادار اسکن.
+
+**v1.1.0:** modern Material 3 UI with Vazirmatn, Windscribe locations ranked by connection likelihood on your current network, a best-combination recommendation (location + protocol + port), and a dedicated shield-and-radar launcher icon.
+
 اپ اندروید بومی (Kotlin بومی اندروید) برای پیدا کردن بهترین پروتکل و پورت **Windscribe** روی اینترنت فعلی گوشی، همراه با راهنمای قدم‌به‌قدم تنظیم آن در برنامه Windscribe.
 
 A native Android app (Kotlin بومی اندروید) that probes which Windscribe protocol/port combinations are reachable on your current network, ranks them, and walks you through applying the best one in the Windscribe app.
@@ -11,12 +17,14 @@ A native Android app (Kotlin بومی اندروید) that probes which Windscri
 - نمایش شبکه فعلی (وای‌فای/موبایل)، آی‌پی عمومی، ارائه‌دهنده اینترنت و سرعت دانلود تقریبی
 - راهنمای فارسی تنظیم پروتکل و پورت در Windscribe اندروید
 - رابط فارسی راست‌چین، تم روشن/تیره
+- رتبه‌بندی ۱۴ لوکیشن (ترکیه، امارات، هلند، آلمان، فرانسه، سوئیس، اتریش، لهستان، سوئد، انگلستان، کانادا، آمریکا، سنگاپور، ژاپن) با نشان و درصد احتمال اتصال؛ تخمین از تست مسیر تا مقصدهای نماینده هر کشور است، نه تست مستقیم سرور Windscribe و نه تضمین اتصال
 
 - Probes Stealth/WStunnel (443), WireGuard (443/53/51820), IKEv2 (500/4500), OpenVPN (443/1194)
 - Real path tests: TCP connect, TLS handshake, UDP/53 DNS query, with latency and scoring
 - Current network, public IP, ISP and approximate download speed
 - Step-by-step guide to apply the result in Windscribe for Android
 - Persian RTL UI, light/dark theme
+- 14 locations ranked with a connection-likelihood badge/percentage, estimated from path probes to representative in-country endpoints — not a direct Windscribe server test and not a guarantee
 
 ## محدودیت‌های صادقانه / Honest limits
 
