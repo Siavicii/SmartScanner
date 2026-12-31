@@ -20,7 +20,8 @@ data class Combo(
     val port: Int,
     val transport: Transport,
     val host: String,
-    val noteFa: String
+    val noteFa: String,
+    val noteEn: String = ""
 ) {
     val id: String get() = "$protocol-$port-$transport"
 }
@@ -30,22 +31,23 @@ data class ScanResult(
     val ok: Boolean,
     val latencyMs: Long?,
     val detailFa: String,
-    val score: Int
+    val score: Int,
+    val detailEn: String = ""
 )
 
 object Combos {
     // Indicative probes: public, well-known endpoints only.
     val all: List<Combo> = listOf(
-        Combo("Stealth", 443, Transport.TLS, "cp.cloudflare.com", "مثل ترافیک HTTPS معمولی؛ معمولاً بهترین گزینه در شبکه‌های محدود"),
-        Combo("WStunnel", 443, Transport.TLS, "cp.cloudflare.com", "تونل روی وب‌سوکت/HTTPS"),
-        Combo("Stealth", 80, Transport.TCP, "cp.cloudflare.com", "پورت وب معمولی"),
-        Combo("WireGuard", 443, Transport.UDP, "1.1.1.1", "سریع‌ترین پروتکل، اگر UDP باز باشد"),
-        Combo("WireGuard", 53, Transport.UDP_DNS, "1.1.1.1", "پورت DNS؛ گاهی از فیلتر رد می‌شود"),
-        Combo("WireGuard", 51820, Transport.UDP, "1.1.1.1", "پورت پیش‌فرض WireGuard"),
-        Combo("IKEv2", 500, Transport.UDP, "1.1.1.1", "پورت استاندارد IKEv2"),
-        Combo("IKEv2", 4500, Transport.UDP, "1.1.1.1", "NAT-T برای IKEv2"),
-        Combo("OpenVPN", 443, Transport.TCP, "cp.cloudflare.com", "TCP روی ۴۴۳؛ کندتر ولی پایدار"),
-        Combo("OpenVPN", 1194, Transport.UDP, "1.1.1.1", "پورت پیش‌فرض OpenVPN")
+        Combo("Stealth", 443, Transport.TLS, "cp.cloudflare.com", "مثل ترافیک HTTPS معمولی؛ معمولاً بهترین گزینه در شبکه‌های محدود", "Looks like normal HTTPS; usually best on restricted networks"),
+        Combo("WStunnel", 443, Transport.TLS, "cp.cloudflare.com", "تونل روی وب‌سوکت/HTTPS", "Tunnel over WebSocket/HTTPS"),
+        Combo("Stealth", 80, Transport.TCP, "cp.cloudflare.com", "پورت وب معمولی", "Standard web port"),
+        Combo("WireGuard", 443, Transport.UDP, "1.1.1.1", "سریع‌ترین پروتکل، اگر UDP باز باشد", "Fastest protocol, if UDP is open"),
+        Combo("WireGuard", 53, Transport.UDP_DNS, "1.1.1.1", "پورت DNS؛ گاهی از فیلتر رد می‌شود", "DNS port; sometimes passes filters"),
+        Combo("WireGuard", 51820, Transport.UDP, "1.1.1.1", "پورت پیش‌فرض WireGuard", "WireGuard default port"),
+        Combo("IKEv2", 500, Transport.UDP, "1.1.1.1", "پورت استاندارد IKEv2", "Standard IKEv2 port"),
+        Combo("IKEv2", 4500, Transport.UDP, "1.1.1.1", "NAT-T برای IKEv2", "NAT-T for IKEv2"),
+        Combo("OpenVPN", 443, Transport.TCP, "cp.cloudflare.com", "TCP روی ۴۴۳؛ کندتر ولی پایدار", "TCP on 443; slower but stable"),
+        Combo("OpenVPN", 1194, Transport.UDP, "1.1.1.1", "پورت پیش‌فرض OpenVPN", "OpenVPN default port")
     )
 }
 
@@ -82,30 +84,30 @@ object Probe {
                 Transport.UDP -> udp(combo)
             }
             val ms = (System.nanoTime() - start) / 1_000_000
-            ScanResult(combo, true, ms, detail, Ranking.score(true, ms, combo.transport))
+            ScanResult(combo, true, ms, detail.first, Ranking.score(true, ms, combo.transport), detail.second)
         } catch (e: Exception) {
-            ScanResult(combo, false, null, "پاسخی نیامد (${e.javaClass.simpleName})", 0)
+            ScanResult(combo, false, null, "پاسخی نیامد (${e.javaClass.simpleName})", 0, "No reply (${e.javaClass.simpleName})")
         }
     }
 
-    private fun tcp(combo: Combo): String {
+    private fun tcp(combo: Combo): Pair<String,String> {
         Socket().use { s ->
             s.connect(InetSocketAddress(combo.host, combo.port), TIMEOUT_MS)
         }
-        return "اتصال TCP برقرار شد"
+        return "اتصال TCP برقرار شد" to "TCP connection succeeded"
     }
 
-    private fun tls(combo: Combo): String {
+    private fun tls(combo: Combo): Pair<String,String> {
         val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
         (factory.createSocket() as SSLSocket).use { s ->
             s.connect(InetSocketAddress(combo.host, combo.port), TIMEOUT_MS)
             s.soTimeout = TIMEOUT_MS
             s.startHandshake()
         }
-        return "دست‌دادن TLS موفق بود"
+        return "دست‌دادن TLS موفق بود" to "TLS handshake succeeded"
     }
 
-    private fun udpDns(combo: Combo): String {
+    private fun udpDns(combo: Combo): Pair<String,String> {
         // Minimal DNS A query for example.com; a reply proves UDP/53 passes.
         val query = byteArrayOf(
             0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -123,10 +125,10 @@ object Probe {
             s.receive(resp)
             if (resp.length < 12) throw IllegalStateException("short dns reply")
         }
-        return "پاسخ DNS آمد؛ UDP روی ۵۳ باز است"
+        return "پاسخ DNS آمد؛ UDP روی ۵۳ باز است" to "DNS reply received; UDP 53 is open"
     }
 
-    private fun udp(combo: Combo): String {
+    private fun udp(combo: Combo): Pair<String,String> {
         // UDP has no handshake and public servers ignore unknown payloads, so
         // silence proves nothing. We only report "no ICMP refusal seen" style
         // inconclusive success if send works and no PortUnreachable arrives.
@@ -138,11 +140,11 @@ object Probe {
             try {
                 val buf = ByteArray(64)
                 s.receive(DatagramPacket(buf, buf.size))
-                return "پاسخ UDP آمد"
+                return "پاسخ UDP آمد" to "UDP reply received"
             } catch (e: java.net.PortUnreachableException) {
                 throw e
             } catch (e: java.net.SocketTimeoutException) {
-                return "سکوت UDP؛ قطعی نیست، در Windscribe امتحان شود"
+                return "سکوت UDP؛ قطعی نیست، در Windscribe امتحان شود" to "UDP silence; inconclusive, try it in Windscribe"
             }
         }
     }
@@ -155,7 +157,7 @@ object NetCheck {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = timeoutMs
         conn.readTimeout = timeoutMs
-        conn.setRequestProperty("User-Agent", "SmartScanner/1.0")
+        conn.setRequestProperty("User-Agent", "SmartScanner/1.2")
         return try {
             BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).readText()
         } finally {
@@ -188,7 +190,7 @@ object NetCheck {
             .openConnection() as HttpURLConnection
         conn.connectTimeout = 8000
         conn.readTimeout = 15000
-        conn.setRequestProperty("User-Agent", "SmartScanner/1.0")
+        conn.setRequestProperty("User-Agent", "SmartScanner/1.2")
         try {
             val start = System.nanoTime()
             var read = 0L
