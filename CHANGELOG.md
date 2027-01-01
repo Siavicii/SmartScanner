@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.1.1
+- Real tunnel success criteria: connected only after a WireGuard handshake + download > 0 + a successful HTTPS request through the tunnel; otherwise the tunnel is closed and the failure is classified (no handshake / no traffic / HTTPS failed / dropped)
+- Iran-calibrated probe order (WStunnel 443, WireGuard 80, Stealth 443, TCP 123, Stealth 8080/80, WireGuard 123/443/53) with high-UDP-port warnings; health-first ranking, missing data at the bottom, percentages only from successful probes
+- Quick Find: neighbours/Europe before far locations, one-change-at-a-time try-order, baseline network check before judging servers, successful-route history stays local with no telemetry
+
 ## 3.1.0
 - Fixed wrong country/protocol recommendations: UDP silence is now inconclusive (not a success, no fake latency, low fixed score), bare TCP and DNS-reply scores are capped below a verified TLS handshake, location probes run 3 verified handshakes and use the median + success ratio, DNS resolution is untimed, and a location can no longer score high without a confirmed protocol path
 - New recommendation engine: only a probe-confirmed country/protocol is recommended; when nothing is confirmed the app says so and gives the anti-censorship try-order instead of a high-percentage guess. Final card shows country + protocol + port + Anti-Censorship mode + confidence + reason

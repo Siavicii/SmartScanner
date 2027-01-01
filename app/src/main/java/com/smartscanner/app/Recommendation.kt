@@ -50,7 +50,14 @@ object RecommendationEngine {
         locations: List<LocationResult>,
         acState: AcState
     ): Recommendation {
-        val bestLoc = locations.firstOrNull { it.reachable && it.likelihood > 0 }
+        // Quick Find: neighbours/Europe first. A far location (e.g. USA)
+        // only wins if no nearer reachable location is close in likelihood.
+        val reachable = locations.filter { it.reachable && it.likelihood > 0 }
+        val bestLoc = reachable.firstOrNull { it.location.distanceTier <= 1 }
+            ?.takeIf { near ->
+                val top = reachable.first()
+                top.location.distanceTier <= 1 || near.likelihood >= top.likelihood - 15
+            } ?: reachable.firstOrNull()
         val stealth = find(results, "Stealth", 443)
         val wstunnel = find(results, "WStunnel", 443)
         val openVpnTcp = find(results, "OpenVPN", 443)
@@ -71,17 +78,17 @@ object RecommendationEngine {
             AcState.UNKNOWN -> " First check Circumvent Censorship is on (Preferences → Connection)."
         }
         val orderFa = listOf(
-            "۱) Stealth روی پورت ۴۴۳ با همین لوکیشن",
-            "۲) نشد: فقط پروتکل را عوض کن — WStunnel روی ۴۴۳",
-            "۳) نشد: فقط لوکیشن را عوض کن — کشور بعدی لیست، همان پروتکل",
-            "۴) نشد: WireGuard روی ۴۴۳/۸۰/۵۳ با AmneziaWG (پیش‌تنظیم ایران)",
+            "۱) WStunnel روی ۴۴۳ با همین لوکیشن",
+            "۲) نشد: فقط پروتکل را عوض کن — Stealth روی ۴۴۳",
+            "۳) نشد: فقط لوکیشن را عوض کن — کشور نزدیک بعدی، همان پروتکل",
+            "۴) نشد: WireGuard روی ۸۰/۱۲۳/۴۴۳/۵۳ با AmneziaWG (پیش‌تنظیم ایران)؛ پورت بالای UDP را امتحان نکن",
             "هر بار فقط یک چیز را عوض کن تا بفهمی کدام تغییر جواب داد."
         )
         val orderEn = listOf(
-            "1) Stealth on port 443 with this location",
-            "2) Failed: change only the protocol — WStunnel on 443",
-            "3) Failed: change only the location — next country, same protocol",
-            "4) Failed: WireGuard on 443/80/53 with AmneziaWG (Iran preset)",
+            "1) WStunnel on 443 with this location",
+            "2) Failed: change only the protocol — Stealth on 443",
+            "3) Failed: change only the location — next near country, same protocol",
+            "4) Failed: WireGuard on 80/123/443/53 with AmneziaWG (Iran preset); skip high UDP ports",
             "Change one thing at a time so you know what worked."
         )
 

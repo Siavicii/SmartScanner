@@ -543,6 +543,10 @@ class MainActivity : Activity() {
     }
 
     private fun runScan() {
+        if (networkType() == s.netNone) {
+            progressLabel.text = s.scanError
+            return
+        }
         updateDotMatrix(scanning = true)
         scanButton.isEnabled = false
         scanButton.text = s.scanning

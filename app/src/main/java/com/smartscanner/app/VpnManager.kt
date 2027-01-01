@@ -168,8 +168,22 @@ class VpnManager(context: Context) {
             val handshake = peerStats?.latestHandshakeEpochMillis() ?: 0L
             val rx = stats?.totalRx() ?: 0L
             val tx = stats?.totalTx() ?: 0L
-            val verdict = HandshakeCheck.evaluate(
-                handshake, System.currentTimeMillis(), rx, tx)
+            // Real success: handshake + download > 0 + HTTPS through tunnel.
+            // In ONLY_SELECTED split mode this app itself is outside the
+            // tunnel, so the HTTPS check would go direct; skip it there.
+            val httpsOk: Boolean? = if (handshake > 0 && rx > 0 &&
+                splitMode != SplitMode.ONLY_SELECTED) {
+                runCatching {
+                    val conn = java.net.URL("https://cp.cloudflare.com/generate_204")
+                        .openConnection() as java.net.HttpURLConnection
+                    conn.connectTimeout = 4000; conn.readTimeout = 4000
+                    val code = conn.responseCode
+                    conn.disconnect()
+                    code in 200..399
+                }.getOrDefault(false)
+            } else null
+            val verdict = TunnelSuccess.evaluate(
+                handshake, System.currentTimeMillis(), rx, tx, httpsOk)
             outcome = ConnectOutcome(verdict, handshake, rx, tx)
             if (verdict == HandshakeVerdict.CONNECTED) return outcome
             Thread.sleep(750)

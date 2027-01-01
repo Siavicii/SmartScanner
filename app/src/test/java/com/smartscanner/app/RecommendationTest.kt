@@ -80,4 +80,33 @@ class RecommendationTest {
         assertTrue(Ranking.score(true, 10, Transport.UDP_DNS) <= 65)
         assertEquals(100, Ranking.score(true, 10, Transport.TLS))
     }
+
+    @Test fun tunnelSuccessNeedsHandshakeTrafficAndHttps() {
+        val now = 1_000_000_000L
+        assertEquals(HandshakeVerdict.NO_TRAFFIC,
+            TunnelSuccess.evaluate(now - 1000, now, 0, 148, null))
+        assertEquals(HandshakeVerdict.HTTPS_FAILED,
+            TunnelSuccess.evaluate(now - 1000, now, 5000, 500, false))
+        assertEquals(HandshakeVerdict.CONNECTED,
+            TunnelSuccess.evaluate(now - 1000, now, 5000, 500, true))
+        assertTrue(TunnelSuccess.dropped(now - 600_000, now, 0))
+    }
+
+    @Test fun calibratedProbeOrderAndHighUdpWarning() {
+        assertEquals("WStunnel", Combos.all[0].protocol)
+        assertEquals(443, Combos.all[0].port)
+        assertTrue(Combos.isHighUdpPort(
+            Combos.all.first { it.protocol == "WireGuard" && it.port == 51820 }))
+        assertTrue(!Combos.isHighUdpPort(
+            Combos.all.first { it.protocol == "WireGuard" && it.port == 443 }))
+    }
+
+    @Test fun nearLocationBeatsFarUsa() {
+        val usa = LocationResult(Locations.all.first { it.code == "US" }, true, 200, 75, 3, 3)
+        val tr = LocationResult(Locations.all.first { it.code == "TR" }, true, 120, 65, 3, 3)
+        val rec = RecommendationEngine.recommend(
+            listOf(result("Stealth", 443, Evidence.CONFIRMED)),
+            listOf(usa, tr), AcState.ON)
+        assertEquals("TR", rec.location!!.location.code)
+    }
 }

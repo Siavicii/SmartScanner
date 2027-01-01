@@ -152,7 +152,7 @@ object WgConfig {
             "split-empty" else null
 }
 
-enum class HandshakeVerdict { CONNECTED, NO_HANDSHAKE, STALE_HANDSHAKE }
+enum class HandshakeVerdict { CONNECTED, NO_HANDSHAKE, STALE_HANDSHAKE, NO_TRAFFIC, HTTPS_FAILED, DROPPED }
 
 /** Pure verdict from WireGuard statistics: a tunnel is only "connected"
  *  when a recent handshake exists. setState(UP) alone proves nothing. */
@@ -168,4 +168,22 @@ object HandshakeCheck {
             HandshakeVerdict.STALE_HANDSHAKE
         else -> HandshakeVerdict.CONNECTED
     }
+}
+
+/** Real success = recent handshake + download > 0 + HTTPS through tunnel. */
+object TunnelSuccess {
+    fun evaluate(
+        handshakeEpochMs: Long, nowMs: Long,
+        rxBytes: Long, txBytes: Long, httpsOk: Boolean?
+    ): HandshakeVerdict {
+        val base = HandshakeCheck.evaluate(handshakeEpochMs, nowMs, rxBytes, txBytes)
+        if (base != HandshakeVerdict.CONNECTED) return base
+        if (rxBytes <= 0L) return HandshakeVerdict.NO_TRAFFIC
+        if (httpsOk == false) return HandshakeVerdict.HTTPS_FAILED
+        return HandshakeVerdict.CONNECTED
+    }
+
+    /** Was connected, now handshake stale and no download: dropped. */
+    fun dropped(handshakeEpochMs: Long, nowMs: Long, rxBytes: Long): Boolean =
+        handshakeEpochMs > 0 && nowMs - handshakeEpochMs > 180_000L && rxBytes == 0L
 }

@@ -42,18 +42,28 @@ data class ScanResult(
 
 object Combos {
     // Indicative probes: public, well-known endpoints only.
+    // Order calibrated for restricted (Iran) networks: HTTPS-like paths
+    // first, then WireGuard on web/DNS/NTP ports, high UDP ports last.
     val all: List<Combo> = listOf(
-        Combo("Stealth", 443, Transport.TLS, "cp.cloudflare.com", "مثل ترافیک HTTPS معمولی؛ معمولاً بهترین گزینه در شبکه‌های محدود", "Looks like normal HTTPS; usually best on restricted networks"),
-        Combo("WStunnel", 443, Transport.TLS, "cp.cloudflare.com", "تونل روی وب‌سوکت/HTTPS", "Tunnel over WebSocket/HTTPS"),
+        Combo("WStunnel", 443, Transport.TLS, "cp.cloudflare.com", "تونل روی وب‌سوکت/HTTPS؛ معمولاً بهترین مسیر در شبکه محدود", "Tunnel over WebSocket/HTTPS; usually best on restricted networks"),
+        Combo("WireGuard", 80, Transport.UDP, "1.1.1.1", "WireGuard روی پورت وب", "WireGuard on the web port"),
+        Combo("Stealth", 443, Transport.TLS, "cp.cloudflare.com", "مثل ترافیک HTTPS معمولی", "Looks like normal HTTPS"),
+        Combo("Stealth", 123, Transport.TCP, "cp.cloudflare.com", "پورت NTP روی TCP", "NTP port over TCP"),
+        Combo("Stealth", 8080, Transport.TCP, "cp.cloudflare.com", "پورت پروکسی وب", "Web proxy port"),
         Combo("Stealth", 80, Transport.TCP, "cp.cloudflare.com", "پورت وب معمولی", "Standard web port"),
+        Combo("WireGuard", 123, Transport.UDP, "1.1.1.1", "WireGuard روی پورت NTP", "WireGuard on the NTP port"),
         Combo("WireGuard", 443, Transport.UDP, "1.1.1.1", "سریع‌ترین پروتکل، اگر UDP باز باشد", "Fastest protocol, if UDP is open"),
         Combo("WireGuard", 53, Transport.UDP_DNS, "1.1.1.1", "پورت DNS؛ گاهی از فیلتر رد می‌شود", "DNS port; sometimes passes filters"),
-        Combo("WireGuard", 51820, Transport.UDP, "1.1.1.1", "پورت پیش‌فرض WireGuard", "WireGuard default port"),
+        Combo("OpenVPN", 443, Transport.TCP, "cp.cloudflare.com", "TCP روی ۴۴۳؛ کندتر ولی پایدار", "TCP on 443; slower but stable"),
         Combo("IKEv2", 500, Transport.UDP, "1.1.1.1", "پورت استاندارد IKEv2", "Standard IKEv2 port"),
         Combo("IKEv2", 4500, Transport.UDP, "1.1.1.1", "NAT-T برای IKEv2", "NAT-T for IKEv2"),
-        Combo("OpenVPN", 443, Transport.TCP, "cp.cloudflare.com", "TCP روی ۴۴۳؛ کندتر ولی پایدار", "TCP on 443; slower but stable"),
+        Combo("WireGuard", 51820, Transport.UDP, "1.1.1.1", "پورت پیش‌فرض؛ پورت بالای UDP اغلب بسته است", "Default port; high UDP ports are often blocked"),
         Combo("OpenVPN", 1194, Transport.UDP, "1.1.1.1", "پورت پیش‌فرض OpenVPN", "OpenVPN default port")
     )
+
+    /** High UDP ports are commonly blocked on restricted networks. */
+    fun isHighUdpPort(combo: Combo): Boolean =
+        combo.transport == Transport.UDP && combo.port > 1024
 }
 
 object Ranking {
