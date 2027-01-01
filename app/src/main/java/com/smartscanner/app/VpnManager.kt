@@ -30,12 +30,14 @@ class VpnManager(context: Context) {
         get() = runCatching { VpnMethod.valueOf(prefs.getString(PREF_METHOD, VpnMethod.AMNEZIAWG.name)!!) }
             .getOrDefault(VpnMethod.AMNEZIAWG)
         set(v) = prefs.edit().putString(PREF_METHOD, v.name).apply()
-    private val awgBackend by lazy { org.amnezia.awg.backend.GoBackend(appContext) }
+    private val awgBackend by lazy { org.amnezia.awg.backend.GoBackend(appContext, org.amnezia.awg.backend.NoopTunnelActionHandler()) }
     private val awgTunnel = object : org.amnezia.awg.backend.Tunnel {
         override fun getName(): String = "SmartScannerAWG"
         override fun onStateChange(newState: org.amnezia.awg.backend.Tunnel.State) {
             onStateChange?.invoke(newState == org.amnezia.awg.backend.Tunnel.State.UP)
         }
+        override fun isIpv4ResolutionPreferred(): Boolean = true
+        override fun isMetered(): Boolean = false
     }
     val awgUp: Boolean get() = runCatching {
         awgBackend.getState(awgTunnel) == org.amnezia.awg.backend.Tunnel.State.UP
@@ -231,7 +233,7 @@ class VpnManager(context: Context) {
         }
         awgText = awgText.replace(Regex("(?im)^\\s*MTU\\s*=.*$"), "MTU = 1280")
         val parsed = org.amnezia.awg.config.Config.parse(
-            ByteArrayInputStream(awgText.toByteArray(Charsets.UTF_8)))
+            awgText.byteInputStream(Charsets.UTF_8).bufferedReader())
         awgBackend.setState(awgTunnel, org.amnezia.awg.backend.Tunnel.State.UP, parsed)
         val deadline = System.currentTimeMillis() + timeoutMs
         var outcome = ConnectOutcome(HandshakeVerdict.NO_HANDSHAKE, 0, 0, 0)
