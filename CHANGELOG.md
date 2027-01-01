@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.1
+- Release signing wired to GitHub Actions secrets (KEYSTORE_BASE64 decoded in CI, KEYSTORE_PASSWORD/KEY_ALIAS/KEY_PASSWORD via env); the official APK is now built, signature-verified and released directly on GitHub, only the latest release kept
+- Fail-closed: packaging a release build without signing credentials now fails with a clear error instead of silently producing an unsigned/debug-signed APK; unit tests/lint are unaffected
+- Same signing key as previous versions, so it updates over v2.1.0
+
 ## 2.1.0
 - Dot-matrix flag exactly like SmartProxy: 21x11 dots show the predicted/best location's country flag with a 3D cloth-wave animation, lime radar pulse while scanning, dim grid when idle, status letter tiles (e.g. UAE / SCAN / READY) under the matrix
 - Tab transitions fade/slide like SmartProxy
