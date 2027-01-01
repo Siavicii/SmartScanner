@@ -73,4 +73,49 @@ class WgConfigTest {
         assertTrue(Strings(true).vpnSteps.size >= 3)
         assertTrue(Strings(false).vpnSteps.size >= 3)
     }
+
+    @Test fun parsesConfigWithBomAndCrlf() {
+        val info = WgConfig.parse("\uFEFF" + sample().replace("\n", "\r\n"))
+        assertEquals(443, info.firstPeer!!.endpointPort)
+    }
+
+    @Test fun rejectsBadEndpointPortAndAllowedIps() {
+        try { WgConfig.parse(sample(endpoint = "host.example:99999")); fail("port") }
+        catch (e: IllegalArgumentException) { /* ok */ }
+        try {
+            WgConfig.parse(sample().replace("0.0.0.0/0, ::/0", "not-an-ip"))
+            fail("allowedips")
+        } catch (e: IllegalArgumentException) { /* ok */ }
+    }
+
+    @Test fun effectiveDnsAndMtu() {
+        assertEquals(listOf("1.1.1.1"), WgConfig.effectiveDns(emptyList()))
+        assertEquals(listOf("10.255.255.1"), WgConfig.effectiveDns(listOf("10.255.255.1")))
+        assertEquals(1280, WgConfig.effectiveMtu(null))
+        assertEquals(1280, WgConfig.effectiveMtu(1420))
+        assertEquals(1200, WgConfig.effectiveMtu(1200))
+    }
+
+    @Test fun changeEndpointPortKeepsConfigValid() {
+        val changed = WgConfig.changeEndpointPort(sample(), 53)
+        assertEquals(53, WgConfig.parse(changed).firstPeer!!.endpointPort)
+        assertEquals("nl-ams.windscribe.example",
+            WgConfig.parse(changed).firstPeer!!.endpointHost)
+    }
+
+    @Test fun splitOnlySelectedEmptyIsError() {
+        assertEquals("split-empty", WgConfig.splitError(SplitMode.ONLY_SELECTED, emptySet()))
+        assertEquals(null, WgConfig.splitError(SplitMode.ALL, emptySet()))
+        assertEquals(null, WgConfig.splitError(SplitMode.ONLY_SELECTED, setOf("a.b")))
+    }
+
+    @Test fun handshakeVerdict() {
+        val now = 1_000_000_000L
+        assertEquals(HandshakeVerdict.NO_HANDSHAKE,
+            HandshakeCheck.evaluate(0, now, 0, 500))
+        assertEquals(HandshakeVerdict.CONNECTED,
+            HandshakeCheck.evaluate(now - 5_000, now, 1000, 500))
+        assertEquals(HandshakeVerdict.STALE_HANDSHAKE,
+            HandshakeCheck.evaluate(now - 600_000, now, 0, 500))
+    }
 }

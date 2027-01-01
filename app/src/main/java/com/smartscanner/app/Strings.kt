@@ -174,12 +174,12 @@ class Strings(val fa: Boolean) {
         else "Get a WireGuard config from the official Windscribe page and import it here to connect from this app. No in-app login; the private key stays encrypted on this phone only. Note: Windscribe config generation is a paid feature (Pro or Build-a-Plan); a standard config from any other provider works too."
     val vpnSteps: List<String> get() = if (fa) listOf(
         "دکمه پایین را بزن و در سایت رسمی Windscribe وارد حسابت شو.",
-        "لوکیشن پیشنهادی اسکن و پورت ۴۴۳ را انتخاب کن و Download Config را بزن.",
+        "لوکیشن پیشنهادی اسکن را انتخاب کن؛ اول پورت ۴۴۳ را بساز، اگر وصل نشد کانفیگ جدا با پورت ۵۳ هم بساز و هر دو را نگه دار. روی شبکه دیگر (وای‌فای/سیم‌کارت دیگر) هم تست کن تا معلوم شود UDP روی این شبکه بسته است یا نه.",
         "فایل کانفیگ را اینجا انتخاب کن یا متنش را بچسبان و ذخیره کن.",
         "«وصل شو» را بزن و اجازه VPN اندروید را تأیید کن."
     ) else listOf(
         "Tap the button below and sign in on the official Windscribe site.",
-        "Pick the scan-suggested location and port 443, then Download Config.",
+        "Pick the scan-suggested location; generate port 443 first, and if it fails also generate a separate port 53 config and keep both. Test on another network too, to tell whether UDP is blocked on this one.",
         "Choose the config file here, or paste its text and save.",
         "Tap Connect and approve Android's VPN permission."
     )
@@ -215,4 +215,61 @@ class Strings(val fa: Boolean) {
     val splitOnly get() = if (fa) "فقط انتخاب‌شده‌ها" else "Only selected"
     val splitExcept get() = if (fa) "همه به‌جز انتخاب‌شده‌ها" else "All except selected"
     fun splitCount(n: Int) = if (fa) "${num(n)} برنامه انتخاب شده" else "$n apps selected"
+
+    // ---- Anti-Censorship checklist + final recommendation (v3.1.0) ----
+    val acTitle get() = if (fa) "🛡 بررسی Anti-Censorship" else "🛡 Anti-Censorship check"
+    val acHonest get() = if (fa) "این برنامه نمی‌تواند تنظیمات داخل Windscribe را بخواند؛ خودت بررسی کن و اینجا مشخص کن تا پیشنهاد بر اساسش باشد. انتخابت فقط روی گوشی ذخیره می‌شود."
+        else "This app cannot read settings inside Windscribe; check it yourself and mark it here so the recommendation uses it. Your choice is stored only on this phone."
+    val acQuestion get() = if (fa) "در Windscribe گزینه Circumvent Censorship روشن است؟" else "Is Circumvent Censorship on in Windscribe?"
+    val acOn get() = if (fa) "روشن است" else "It is on"
+    val acOff get() = if (fa) "خاموش است" else "It is off"
+    val acUnknown get() = if (fa) "نمی‌دانم" else "Not sure"
+    val acHowTo get() = if (fa) "مسیر روشن‌کردن: در برنامه رسمی Windscribe به Preferences ← Connection برو و Circumvent Censorship را روشن کن. بعد پروتکل را دستی بگذار: اول Stealth پورت ۴۴۳، نشد WStunnel پورت ۴۴۳ و چند سرور را امتحان کن."
+        else "How to turn it on: in the official Windscribe app go to Preferences → Connection and enable Circumvent Censorship. Then set the protocol manually: Stealth port 443 first, then WStunnel port 443, and try a few servers."
+    val acOpenWindscribe get() = if (fa) "باز کردن برنامه Windscribe" else "Open the Windscribe app"
+    val acModeLabel get() = if (fa) "حالت Anti-Censorship" else "Anti-Censorship mode"
+    fun acModeText(m: AcMode): String = when (m) {
+        AcMode.STEALTH_443 -> if (fa) "Circumvent Censorship روشن + Stealth ۴۴۳" else "Circumvent Censorship on + Stealth 443"
+        AcMode.WSTUNNEL_443 -> if (fa) "Circumvent Censorship روشن + WStunnel ۴۴۳" else "Circumvent Censorship on + WStunnel 443"
+        AcMode.AMNEZIA_IRAN -> if (fa) "WireGuard + AmneziaWG (پیش‌تنظیم ایران)" else "WireGuard + AmneziaWG (Iran preset)"
+        AcMode.LARGE_TLS_SNI -> if (fa) "Large TLS یا SNI سفارشی + Stealth/WStunnel ۴۴۳" else "Large TLS or custom SNI + Stealth/WStunnel 443"
+        AcMode.TURN_ON_AND_TRY -> if (fa) "Circumvent Censorship را روشن کن و ترتیب تلاش را برو" else "Turn Circumvent Censorship on and work the try-order"
+    }
+    fun confidenceText(c: Confidence): String = when (c) {
+        Confidence.HIGH -> if (fa) "اطمینان: بالا" else "Confidence: high"
+        Confidence.MEDIUM -> if (fa) "اطمینان: متوسط" else "Confidence: medium"
+        Confidence.LOW -> if (fa) "اطمینان: کم" else "Confidence: low"
+        Confidence.NONE -> if (fa) "اطمینان: هیچ مسیر تأییدشده‌ای نیست" else "Confidence: no confirmed path"
+    }
+    val tryOrderTitle get() = if (fa) "ترتیب تلاش اگر وصل نشد" else "Try-order if it does not connect"
+    val inconclusiveBadge get() = if (fa) "نامشخص" else "Inconclusive"
+    val noConfirmedTitle get() = if (fa) "مسیر تأییدشده‌ای پیدا نشد" else "No confirmed path found"
+
+    // ---- WireGuard verified connect (v3.1.0) ----
+    val vpnVerifying get() = if (fa) "در حال اتصال و بررسی هندشیک واقعی… (تا ۱۵ ثانیه)" else "Connecting and verifying a real handshake… (up to 15s)"
+    val vpnNoHandshake get() = if (fa) "❌ وصل نشد: در ۱۵ ثانیه هندشیک WireGuard نیامد، پس تونل را بستم تا اینترنتت قطع نماند. علت محتمل: UDP روی این شبکه بسته است، پورت اشتباه است، یا کانفیگ/حساب معتبر نیست. با پورت دیگر تلاش کن یا مسیر Stealth/WStunnel/اکستنشن را برو."
+        else "❌ Not connected: no WireGuard handshake within 15 seconds, so the tunnel was closed instead of black-holing your traffic. Likely cause: UDP is blocked on this network, the port is wrong, or the config/account is invalid. Try another port, or use the Stealth/WStunnel/extension path."
+    fun vpnTryPort(port: Int) = if (fa) "تلاش با پورت ${num(port)}" else "Try port $port"
+    val vpnFallbackPath get() = if (fa) "مسیر جایگزین: Stealth/WStunnel/اکستنشن (راهنما)" else "Fallback: Stealth/WStunnel/extension (Guide)"
+    fun vpnErrorText(raw: String): String = when {
+        raw.contains("split-empty") -> if (fa) "در حالت «فقط انتخاب‌شده‌ها» هیچ برنامه‌ای انتخاب نشده؛ اول برنامه انتخاب کن یا حالت را «همه برنامه‌ها» بگذار."
+            else "“Only selected” mode has no apps selected; pick apps first or switch to “All apps”."
+        raw.contains("endpoint-dns") -> if (fa) "نام سرور کانفیگ حل نشد (DNS/فیلتر). اینترنت را بررسی کن، Private DNS را خاموش کن و دوباره تلاش کن."
+            else "The config server name did not resolve (DNS/filtering). Check the connection, turn Private DNS off and retry."
+        raw.contains("PrivateKey") -> if (fa) "کانفیگ نامعتبر است: PrivateKey نیست یا خراب است. فایل کانفیگ رسمی را دوباره بگیر؛ حساب رایگان Windscribe کانفیگ نمی‌سازد (Pro یا Build-a-Plan لازم است)."
+            else "Invalid config: PrivateKey missing or broken. Download the official config again; free Windscribe accounts cannot generate configs (Pro or Build-a-Plan required)."
+        raw.contains("PublicKey") || raw.contains("Endpoint") || raw.contains("AllowedIPs") ->
+            if (fa) "کانفیگ نامعتبر است: بخش Peer کامل نیست ($raw). فایل رسمی را بدون ویرایش وارد کن."
+            else "Invalid config: the Peer section is incomplete ($raw). Import the official file unedited."
+        raw.contains("No config") -> if (fa) "هنوز کانفیگی ذخیره نشده؛ اول کانفیگ رسمی را وارد کن. حساب رایگان Windscribe کانفیگ نمی‌سازد."
+            else "No config saved yet; import the official config first. Free Windscribe accounts cannot generate configs."
+        else -> if (fa) "اتصال نشد: $raw" else "Connection failed: $raw"
+    }
+
+    fun vpnHighPortWarning(port: Int) = if (fa) "⚠️ پورت کانفیگ ${num(port)} است؛ پورت‌های بالای UDP روی شبکه‌های محدود معمولاً بسته‌اند. از سایت رسمی برای کشور نزدیک (ترکیه/امارات/هلند) کانفیگ با پورت ۴۴۳ بساز، نشد ۵۳."
+        else "⚠️ Config port is $port; high UDP ports are usually blocked on restricted networks. Generate a config for a near country (Türkiye/UAE/Netherlands) on port 443, or 53 if that fails."
+    fun vpnHandshakeAge(seconds: Long) = if (fa) "آخرین هندشیک: ${num(seconds)} ثانیه پیش" else "Last handshake: ${seconds}s ago"
+    val vpnNoHandshakeYet get() = if (fa) "هنوز هندشیکی انجام نشده؛ اتصال واقعی نیست." else "No handshake yet; not really connected."
+    val vpnZeroDownload get() = if (fa) "⚠️ دانلود صفر مانده؛ هندشیک/ترافیک واقعی نیست. پورت ۴۴۳ یا ۵۳ و کشور نزدیک را امتحان کن، یا مسیر Stealth/WStunnel/اکستنشن را برو."
+        else "⚠️ Download is still zero; no real handshake/traffic. Try port 443 or 53 with a near country, or the Stealth/WStunnel/extension path."
 }

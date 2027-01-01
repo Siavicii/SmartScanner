@@ -104,30 +104,104 @@ class VpnManager(context: Context) {
         set(v) = prefs.edit().putStringSet(PREF_SPLIT_APPS, v).apply()
 
     // ---------- connect / disconnect ----------
-    /** Blocking; call from a background thread. */
-    fun connect() {
+    data class ConnectOutcome(
+        val verdict: HandshakeVerdict,
+        val handshakeEpochMs: Long,
+        val rxBytes: Long,
+        val txBytes: Long
+    )
+
+    /**
+     * Blocking; call from a background thread. Brings the tunnel up and then
+     * verifies a real WireGuard handshake from backend statistics for up to
+     * [timeoutMs]. Without a handshake the tunnel is taken back down (so
+     * traffic is not black-holed behind a dead VPN) and NO_HANDSHAKE is
+     * returned instead of pretending to be connected.
+     */
+    fun connectVerified(timeoutMs: Long = 15_000): ConnectOutcome {
         val text = loadConfig() ?: throw IllegalStateException("No config saved")
+        val info = WgConfig.parse(text)
+        WgConfig.splitError(splitMode, splitApps)?.let {
+            throw IllegalStateException(it)
+        }
+        // Endpoint must resolve before the tunnel replaces DNS; a filtered
+        // hostname otherwise fails silently inside GoBackend.
+        info.firstPeer?.let { peer ->
+            runCatching { java.net.InetAddress.getByName(peer.endpointHost) }
+                .getOrElse { throw IllegalStateException("endpoint-dns") }
+        }
         val parsed = Config.parse(ByteArrayInputStream(text.toByteArray(Charsets.UTF_8)))
         val (included, excluded) = WgConfig.splitApps(splitMode, splitApps)
         val iface = parsed.`interface`
+        val dns: List<java.net.InetAddress> = if (iface.dnsServers.isEmpty())
+            listOf(java.net.InetAddress.getByName(WgConfig.effectiveDns(emptyList()).first()))
+        else iface.dnsServers.toList()
         val builder = Interface.Builder()
             .setKeyPair(iface.keyPair)
             .addAddresses(iface.addresses)
-            .addDnsServers(iface.dnsServers)
+            .addDnsServers(dns)
             .addDnsSearchDomains(iface.dnsSearchDomains)
         iface.listenPort.ifPresent { builder.setListenPort(it) }
-        iface.mtu.ifPresent { builder.setMtu(it) }
-        if (included.isNotEmpty()) builder.includeApplications(included)
-        if (excluded.isNotEmpty()) builder.excludeApplications(excluded)
+        // Cap MTU: a high MTU handshakes fine then stalls on restricted paths.
+        builder.setMtu(WgConfig.effectiveMtu(if (iface.mtu.isPresent) iface.mtu.get() else null))
+        when {
+            included.isNotEmpty() -> builder.includeApplications(included)
+            excluded.isNotEmpty() -> builder.excludeApplications(excluded)
+            else -> {
+                // Preserve any per-app lists from the imported config itself;
+                // rebuilding the Interface must not silently drop them.
+                if (iface.includedApplications.isNotEmpty())
+                    builder.includeApplications(iface.includedApplications)
+                if (iface.excludedApplications.isNotEmpty())
+                    builder.excludeApplications(iface.excludedApplications)
+            }
+        }
         val configBuilder = Config.Builder().setInterface(builder.build())
         parsed.peers.forEach { configBuilder.addPeer(it) }
         backend.setState(tunnel, Tunnel.State.UP, configBuilder.build())
+
+        val deadline = System.currentTimeMillis() + timeoutMs
+        var outcome = ConnectOutcome(HandshakeVerdict.NO_HANDSHAKE, 0, 0, 0)
+        while (System.currentTimeMillis() < deadline) {
+            val stats = runCatching { backend.getStatistics(tunnel) }.getOrNull()
+            val peerStats = stats?.peers()?.firstOrNull()
+            val handshake = peerStats?.latestHandshakeEpochMillis() ?: 0L
+            val rx = stats?.totalRx() ?: 0L
+            val tx = stats?.totalTx() ?: 0L
+            val verdict = HandshakeCheck.evaluate(
+                handshake, System.currentTimeMillis(), rx, tx)
+            outcome = ConnectOutcome(verdict, handshake, rx, tx)
+            if (verdict == HandshakeVerdict.CONNECTED) return outcome
+            Thread.sleep(750)
+        }
+        runCatching { backend.setState(tunnel, Tunnel.State.DOWN, null) }
+        return outcome
+    }
+
+    /** Change the saved config's endpoint port and keep it encrypted. */
+    fun changeEndpointPort(newPort: Int) {
+        val text = loadConfig() ?: throw IllegalStateException("No config saved")
+        saveConfig(WgConfig.changeEndpointPort(text, newPort))
+    }
+
+    /** Blocking; call from a background thread. */
+    fun connect() {
+        val outcome = connectVerified()
+        if (outcome.verdict != HandshakeVerdict.CONNECTED) {
+            throw IllegalStateException("no-handshake")
+        }
     }
 
     /** Blocking; call from a background thread. */
     fun disconnect() {
         backend.setState(tunnel, Tunnel.State.DOWN, null)
     }
+
+    /** Latest handshake epoch ms, or 0 if none/unavailable. */
+    fun latestHandshakeEpochMs(): Long = runCatching {
+        backend.getStatistics(tunnel).peers().firstOrNull()
+            ?.latestHandshakeEpochMillis() ?: 0L
+    }.getOrDefault(0L)
 
     /** (rxBytes, txBytes) or null if unavailable. */
     fun statistics(): Pair<Long, Long>? = runCatching {

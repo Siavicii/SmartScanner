@@ -64,6 +64,7 @@ class MainActivity : Activity() {
     private var lastLocations: List<LocationResult> = emptyList()
     private var lastResults: List<ScanResult> = emptyList()
     private var lastBest: ScanResult? = null
+    private var lastRecommendation: Recommendation? = null
     private var lastReasons: Map<String, Adjusted> = emptyMap()
     private var scanCount = 0
     private var dotMatrix: DotMatrixView? = null
@@ -368,8 +369,8 @@ class MainActivity : Activity() {
             c.addView(body(sub, UiTokens.BODY_S))
             return c
         }
-        val bestLoc = lastLocations.firstOrNull { it.reachable }
-        val best = lastBest
+        val rec = lastRecommendation
+        val bestLoc = rec?.location
         row.addView(stat(
             if (s.fa) "بهترین لوکیشن" else "BEST LOCATION",
             bestLoc?.let { "${it.location.flag} ${countryName(it.location)}" } ?: "—",
@@ -377,8 +378,8 @@ class MainActivity : Activity() {
                 ?: if (s.fa) "بعد از اسکن" else "after scan"))
         row.addView(stat(
             if (s.fa) "بهترین پروتکل" else "BEST PROTOCOL",
-            best?.combo?.protocol ?: "—",
-            best?.let { s.portLabel(it.combo.port) } ?: if (s.fa) "بعد از اسکن" else "after scan"))
+            rec?.protocol ?: "—",
+            rec?.let { s.portLabel(it.port) } ?: if (s.fa) "بعد از اسکن" else "after scan"))
         return row
     }
 
@@ -406,6 +407,62 @@ class MainActivity : Activity() {
     private fun cityName(l: ServerLocation) = if (s.fa) l.cityFa else l.cityEn.ifEmpty { l.cityFa }
     private fun locNote(l: ServerLocation) = if (s.fa) l.noteFa else l.noteEn.ifEmpty { l.noteFa }
 
+
+    private var acState: AcState
+        get() = runCatching { AcState.valueOf(prefs.getString("ac_state", "UNKNOWN")!!) }
+            .getOrDefault(AcState.UNKNOWN)
+        set(v) { prefs.edit().putString("ac_state", v.name).apply() }
+
+    private fun openWindscribe() {
+        val launch = packageManager.getLaunchIntentForPackage("com.windscribe.vpn")
+        runCatching {
+            if (launch != null) startActivity(launch)
+            else startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://windscribe.com/download")))
+        }
+    }
+
+    /** Anti-Censorship checklist: honest, user-reported, stored locally. */
+    private fun antiCensorshipCard(): View {
+        val c = card()
+        c.addView(text(s.acTitle, UiTokens.TITLE_S, lime, bold = true))
+        c.addView(gap(4))
+        c.addView(body(s.acHonest, UiTokens.BODY_S))
+        c.addView(gap(UiTokens.GAP_S))
+        c.addView(body(s.acQuestion, UiTokens.BODY, onSurface))
+        c.addView(gap(4))
+        val rowBox = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf(AcState.ON to s.acOn, AcState.OFF to s.acOff, AcState.UNKNOWN to s.acUnknown)
+            .forEach { (state, label) ->
+                val selected = acState == state
+                rowBox.addView(Button(this).apply {
+                    text = label; textSize = UiTokens.LABEL; typeface = fontBold; isAllCaps = false
+                    setTextColor(if (selected) Color.BLACK else lime)
+                    background = ripple(if (selected) lime else surfaceHi, 24, outline)
+                    minHeight = dp(UiTokens.TOUCH)
+                    setPadding(dp(6), dp(8), dp(6), dp(8))
+                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                        .apply { setMargins(dp(3), 0, dp(3), 0) }
+                    isSelected = selected
+                    setOnClickListener {
+                        acState = state
+                        if (lastResults.isNotEmpty()) {
+                            lastRecommendation = RecommendationEngine.recommend(
+                                lastResults, lastLocations, acState)
+                        }
+                        showTab()
+                    }
+                })
+            }
+        c.addView(rowBox)
+        if (acState != AcState.ON) {
+            c.addView(gap(UiTokens.GAP_S))
+            c.addView(body(s.acHowTo, UiTokens.BODY_S))
+        }
+        c.addView(gap(UiTokens.GAP_S))
+        c.addView(actionButton(s.acOpenWindscribe, primary = false) { openWindscribe() })
+        return c
+    }
+
     // ---------- Scan ----------
     private lateinit var scanButton: Button
     private lateinit var progressBar: ProgressBar
@@ -422,6 +479,7 @@ class MainActivity : Activity() {
         netCard.addView(gap(4))
         netCard.addView(body(s.networkHint, UiTokens.BODY_S))
         content.addView(netCard)
+        content.addView(antiCensorshipCard())
 
         val history = loadHistory()
         val aiCard = card(limeContainer)
@@ -490,7 +548,7 @@ class MainActivity : Activity() {
         scanButton.text = s.scanning
         progressBar.visibility = View.VISIBLE
         progressBar.progress = 0
-        while (content.childCount > 5) content.removeViewAt(content.childCount - 1)
+        while (content.childCount > 6) content.removeViewAt(content.childCount - 1)
         val total = Combos.all.size + Locations.all.size
         val done = AtomicInteger(0)
         fun tick(label: String) {
@@ -512,11 +570,17 @@ class MainActivity : Activity() {
             val rawResults = comboFutures.map { it.get() }
             val reasons = mutableMapOf<String, Adjusted>()
             val results = Ranking.rank(rawResults.map { r ->
-                val adj = AdaptiveEngine.adjust(r.score, history["combo:${r.combo.id}"], now)
-                reasons["combo:${r.combo.id}"] = adj
-                r.copy(score = adj.score)
+                if (r.evidence != Evidence.CONFIRMED) {
+                    reasons["combo:${r.combo.id}"] = Adjusted(r.score, Reason.FRESH_ONLY, 0)
+                    r
+                } else {
+                    val adj = AdaptiveEngine.adjust(r.score, history["combo:${r.combo.id}"], now)
+                    reasons["combo:${r.combo.id}"] = adj
+                    r.copy(score = adj.score)
+                }
             })
-            val bestScore = results.firstOrNull { it.ok }?.score ?: 0
+            val bestScore = results.filter { it.evidence == Evidence.CONFIRMED }
+                .maxOfOrNull { it.score } ?: 0
             val locFutures = Locations.all.map { loc ->
                 probePool.submit<LocationResult> {
                     LocationProbe.run(loc, bestScore).also { tick(s.checkingLocation(countryName(loc))) }
@@ -529,7 +593,11 @@ class MainActivity : Activity() {
                 r.copy(likelihood = if (r.reachable) adj.score else 0)
             })
             lastResults = results
-            lastBest = results.firstOrNull { it.ok }
+            lastRecommendation = RecommendationEngine.recommend(results, lastLocations, acState)
+            lastBest = results.firstOrNull {
+                it.combo.protocol == lastRecommendation!!.protocol &&
+                    it.combo.port == lastRecommendation!!.port
+            } ?: results.firstOrNull { it.evidence == Evidence.CONFIRMED }
             lastReasons = reasons
             rawResults.forEach { r ->
                 val k = "combo:${r.combo.id}"
@@ -572,32 +640,45 @@ class MainActivity : Activity() {
     }
 
     private fun renderResultsInto(parent: LinearLayout) {
-        val bestLoc = lastLocations.firstOrNull { it.reachable }
-        val best = lastBest
-        if (best != null || bestLoc != null) {
+        val rec = lastRecommendation
+        if (rec != null) {
             parent.addView(heading(s.bestCombo))
             val hero = card(limeContainer)
-            if (bestLoc != null) hero.addView(text(
-                "${bestLoc.location.flag} ${countryName(bestLoc.location)} — ${cityName(bestLoc.location)}",
-                UiTokens.HEADLINE, onSurface, bold = true))
-            if (best != null) hero.addView(text(
-                "${best.combo.protocol} • ${s.portLabel(best.combo.port)}",
+            if (rec.location != null) {
+                hero.addView(text(
+                    "${rec.location.location.flag} ${countryName(rec.location.location)} — ${cityName(rec.location.location)}",
+                    UiTokens.HEADLINE, onSurface, bold = true))
+            } else {
+                hero.addView(text(s.noConfirmedTitle, UiTokens.HEADLINE, onSurface, bold = true))
+            }
+            hero.addView(text("${rec.protocol} • ${s.portLabel(rec.port)}",
                 UiTokens.TITLE_S, lime, bold = true))
             hero.addView(gap(UiTokens.GAP_S))
-            if (bestLoc != null) {
-                hero.addView(row(
-                    badge(s.likelihoodBadge(if (s.fa) bestLoc.badgeFa else bestLoc.badgeEn, bestLoc.likelihood),
-                        likelihoodColor(bestLoc.likelihood)),
-                    spacer(),
-                    body(bestLoc.latencyMs?.let { s.latency(it) } ?: "", UiTokens.BODY_S)
-                ))
-                lastReasons["loc:${bestLoc.location.probeHost}"]?.let {
-                    hero.addView(gap(4))
-                    hero.addView(body("🤖 " + s.reasonText(it.reason, it.historyAttempts), UiTokens.BODY_S))
-                }
-            }
+            hero.addView(row(
+                badge(s.confidenceText(rec.confidence),
+                    when (rec.confidence) {
+                        Confidence.HIGH -> lime
+                        Confidence.MEDIUM -> warn
+                        else -> bad
+                    }),
+                spacer(),
+                rec.location?.let {
+                    body("${s.num(it.likelihood)}${if (s.fa) "٪" else "%"} • " +
+                        (it.latencyMs?.let { ms -> s.latency(ms) } ?: ""), UiTokens.BODY_S)
+                } ?: body("", UiTokens.BODY_S)
+            ))
+            hero.addView(gap(UiTokens.GAP_S))
+            hero.addView(body("${s.acModeLabel}: ${s.acModeText(rec.mode)}",
+                UiTokens.BODY, onSurface))
             hero.addView(gap(4))
-            hero.addView(body(s.bestComboHint, UiTokens.BODY_S))
+            hero.addView(body(if (s.fa) rec.reasonFa else rec.reasonEn, UiTokens.BODY_S))
+            hero.addView(gap(UiTokens.GAP_S))
+            hero.addView(body(s.tryOrderTitle, UiTokens.BODY, onSurface))
+            (if (s.fa) rec.tryOrderFa else rec.tryOrderEn).forEach { step ->
+                hero.addView(body(step, UiTokens.BODY_S))
+            }
+            hero.addView(gap(UiTokens.GAP_S))
+            hero.addView(actionButton(s.acOpenWindscribe, primary = true) { openWindscribe() })
             parent.addView(hero)
         }
 
@@ -615,7 +696,11 @@ class MainActivity : Activity() {
                 c.addView(row(
                     text("${r.combo.protocol} • ${s.num(r.combo.port)}", UiTokens.TITLE_S, onSurface, bold = true),
                     spacer(),
-                    badge(if (r.ok) s.scoreBadge(r.score) else s.noReply, likelihoodColor(r.score))
+                    badge(when (r.evidence) {
+                        Evidence.CONFIRMED -> s.scoreBadge(r.score)
+                        Evidence.INCONCLUSIVE -> s.inconclusiveBadge
+                        Evidence.FAILED -> s.noReply
+                    }, likelihoodColor(r.score))
                 ))
                 c.addView(scoreBar(r.score, likelihoodColor(r.score)))
                 val detail = if (s.fa) r.detailFa else r.detailEn.ifEmpty { r.detailFa }
@@ -659,6 +744,17 @@ class MainActivity : Activity() {
         if (info?.firstPeer != null) {
             statusCard.addView(gap(4))
             statusCard.addView(body(s.vpnEndpoint(info.firstPeer!!.endpoint), UiTokens.BODY_S))
+            info.firstPeer!!.endpointPort?.takeIf { it > 1024 }?.let { port ->
+                statusCard.addView(body(s.vpnHighPortWarning(port), UiTokens.BODY_S)
+                    .apply { setTextColor(warn) })
+            }
+            if (vpnManager.isUp) {
+                val hs = vpnManager.latestHandshakeEpochMs()
+                statusCard.addView(body(
+                    if (hs > 0) s.vpnHandshakeAge(
+                        ((System.currentTimeMillis() - hs) / 1000).coerceAtLeast(0))
+                    else s.vpnNoHandshakeYet, UiTokens.BODY_S))
+            }
             val bestLoc = lastLocations.firstOrNull { it.reachable }
             if (bestLoc != null) {
                 val code = WgConfig.endpointCountryCode(info.firstPeer!!.endpointHost)
@@ -684,7 +780,13 @@ class MainActivity : Activity() {
         statusCard.addView(vpnConnectButton)
         statusCard.addView(actionButton(s.vpnRefreshStats, primary = false) {
             val st = vpnManager.statistics()
-            statsText.text = if (st != null) s.vpnStats(formatBytes(st.first), formatBytes(st.second)) else ""
+            statsText.text = when {
+                st == null -> ""
+                vpnManager.isUp && st.first == 0L ->
+                    s.vpnStats(formatBytes(st.first), formatBytes(st.second)) +
+                        "\n" + s.vpnZeroDownload
+                else -> s.vpnStats(formatBytes(st.first), formatBytes(st.second))
+            }
         })
         content.addView(statusCard)
 
@@ -715,7 +817,7 @@ class MainActivity : Activity() {
         importCard.addView(actionButton(s.vpnSaveConfig, primary = true) {
             runCatching { vpnManager.saveConfig(paste.text.toString()) }
                 .onSuccess { paste.setText(""); importMsg.text = s.vpnSaved; showVpn() }
-                .onFailure { importMsg.text = s.vpnInvalid(it.message ?: "") }
+                .onFailure { importMsg.text = s.vpnErrorText(it.message ?: "") }
         })
         importCard.addView(gap(4))
         importCard.addView(actionButton(s.vpnPickFile, primary = false) {
@@ -834,20 +936,46 @@ class MainActivity : Activity() {
     }
 
     private fun doConnect(statsText: TextView? = null) {
-        vpnStatusText?.text = s.vpnConnecting
+        vpnStatusText?.text = s.vpnVerifying
         vpnConnectButton?.isEnabled = false
         executor.execute {
-            val result = runCatching { vpnManager.connect() }
+            val result = runCatching { vpnManager.connectVerified() }
             runOnUiThread {
-                if (tab == 1) {
-                    if (result.isSuccess) showVpn()
-                    else {
-                        vpnStatusText?.text = s.vpnFailed(result.exceptionOrNull()?.message ?: "")
+                if (tab != 1) return@runOnUiThread
+                val outcome = result.getOrNull()
+                when {
+                    outcome?.verdict == HandshakeVerdict.CONNECTED -> showVpn()
+                    outcome != null -> {
+                        vpnStatusText?.text = s.vpnNoHandshake
                         vpnConnectButton?.isEnabled = true
+                        showVpnFallbacks()
+                    }
+                    else -> {
+                        vpnStatusText?.text =
+                            s.vpnErrorText(result.exceptionOrNull()?.message ?: "")
+                        vpnConnectButton?.isEnabled = true
+                        showVpnFallbacks()
                     }
                 }
             }
         }
+    }
+
+    /** After a failed WireGuard attempt: other ports + fallback path. */
+    private fun showVpnFallbacks() {
+        val cardBox = card()
+        listOf(443, 53, 80).forEach { port ->
+            cardBox.addView(actionButton(s.vpnTryPort(port), primary = false) {
+                runCatching { vpnManager.changeEndpointPort(port) }
+                    .onSuccess { doConnect() }
+                    .onFailure { vpnStatusText?.text = s.vpnErrorText(it.message ?: "") }
+            })
+            cardBox.addView(gap(4))
+        }
+        cardBox.addView(actionButton(s.vpnFallbackPath, primary = true) {
+            tab = 3; buildTabs(); showTab()
+        })
+        content.addView(cardBox)
     }
 
     @Deprecated("Deprecated in Java")
@@ -865,7 +993,7 @@ class MainActivity : Activity() {
                     runOnUiThread {
                         if (tab == 1) showVpn()
                         if (saved.isFailure) vpnStatusText?.text =
-                            s.vpnInvalid(saved.exceptionOrNull()?.message ?: "")
+                            s.vpnErrorText(saved.exceptionOrNull()?.message ?: "")
                     }
                 }
             }
@@ -912,6 +1040,16 @@ class MainActivity : Activity() {
         }
         content.addView(gap(UiTokens.GAP_S))
         content.addView(body(s.guideNote, UiTokens.BODY_S))
+        content.addView(heading(s.acTitle))
+        content.addView(antiCensorshipCard())
+        lastRecommendation?.let { rec ->
+            val c = card(limeContainer)
+            c.addView(body(s.tryOrderTitle, UiTokens.BODY, onSurface))
+            (if (s.fa) rec.tryOrderFa else rec.tryOrderEn).forEach { step ->
+                c.addView(body(step, UiTokens.BODY_S))
+            }
+            content.addView(c)
+        }
 
         // Extension path: official Windscribe browser extension / Stealth 443
         content.addView(heading(s.extTitle))

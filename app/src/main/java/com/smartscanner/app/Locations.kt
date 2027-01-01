@@ -36,7 +36,10 @@ data class LocationResult(
     val reachable: Boolean,
     val latencyMs: Long?,
     /** 0..100 likelihood estimate. */
-    val likelihood: Int
+    val likelihood: Int,
+    /** Successful verified handshakes out of [probeAttempts]. */
+    val probeSuccesses: Int = if (reachable) 1 else 0,
+    val probeAttempts: Int = 1
 ) {
     val badgeFa: String get() = LocationRanking.badge(likelihood)
     val badgeEn: String get() = LocationRanking.badgeEn(likelihood)
@@ -79,23 +82,44 @@ object LocationRanking {
     }
 
     /**
-     * @param bestProtocolScore 0..100 from the protocol scan; a location can
-     * only be as good as the protocol path that carries it.
+     * Conservative likelihood. A location is only as good as (a) its own
+     * verified TLS handshakes and (b) a *confirmed* protocol path.
+     * [bestConfirmedProtocolScore] must be 0 when no protocol probe was
+     * confirmed (e.g. only UDP silence), which caps every location low
+     * instead of inventing a high percentage.
      */
-    fun likelihood(reachable: Boolean, latencyMs: Long?, distanceTier: Int, bestProtocolScore: Int): Int {
-        if (!reachable || latencyMs == null) return 0
+    fun likelihood(
+        reachable: Boolean,
+        latencyMs: Long?,
+        distanceTier: Int,
+        bestConfirmedProtocolScore: Int,
+        probeSuccesses: Int = 1,
+        probeAttempts: Int = 1
+    ): Int {
+        if (!reachable || latencyMs == null || probeSuccesses <= 0) return 0
         val latencyScore = when {
-            latencyMs < 60 -> 100
-            latencyMs < 110 -> 90
-            latencyMs < 180 -> 78
-            latencyMs < 280 -> 62
-            latencyMs < 450 -> 45
-            latencyMs < 800 -> 30
-            else -> 15
+            latencyMs < 60 -> 95
+            latencyMs < 110 -> 85
+            latencyMs < 180 -> 72
+            latencyMs < 280 -> 58
+            latencyMs < 450 -> 42
+            latencyMs < 800 -> 28
+            else -> 14
         }
-        val distancePenalty = distanceTier * 4
-        val combined = (latencyScore * 0.65 + bestProtocolScore * 0.35).toInt() - distancePenalty
-        return combined.coerceIn(5, 98)
+        val successRatio = probeSuccesses.toDouble() / probeAttempts.coerceAtLeast(1)
+        val reliability = when {
+            successRatio >= 0.99 -> 1.0
+            successRatio >= 0.6 -> 0.85
+            else -> 0.6
+        }
+        val distancePenalty = distanceTier * 5
+        var combined = ((latencyScore * 0.6 + bestConfirmedProtocolScore * 0.4)
+            * reliability).toInt() - distancePenalty
+        // No confirmed protocol path: never present a location as likely.
+        if (bestConfirmedProtocolScore <= 0) combined = minOf(combined, 35)
+        // Slow path: cap, however near it is.
+        if (latencyMs >= 450) combined = minOf(combined, 50)
+        return combined.coerceIn(0, 90)
     }
 
     fun rank(results: List<LocationResult>): List<LocationResult> =
@@ -107,38 +131,48 @@ object LocationRanking {
 
 object LocationProbe {
     private const val TIMEOUT_MS = 3000
+    const val ATTEMPTS = 3
 
     /**
-     * Two full TLS handshakes to port 443 with SNI + hostname verification
-     * (endpoint identification "HTTPS"); keeps the faster successful one.
-     * A location counts as reachable only if the verified handshake succeeds,
-     * so a middlebox answering TCP but breaking TLS no longer scores.
+     * Three full TLS handshakes to port 443 with SNI + hostname verification
+     * (endpoint identification "HTTPS"). DNS is resolved once, untimed, so
+     * resolver speed does not distort latency. The median successful
+     * handshake is used, and the success count feeds the likelihood, so one
+     * lucky reply out of three no longer wins.
      */
-    fun run(location: ServerLocation, bestProtocolScore: Int): LocationResult {
-        var best: Long? = null
-        repeat(2) {
-            val start = System.nanoTime()
-            runCatching {
-                val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
-                (factory.createSocket() as SSLSocket).use { s ->
-                    s.connect(InetSocketAddress(location.probeHost, 443), TIMEOUT_MS)
-                    s.soTimeout = TIMEOUT_MS
-                    s.sslParameters = s.sslParameters.apply {
-                        serverNames = listOf(SNIHostName(location.probeHost))
-                        endpointIdentificationAlgorithm = "HTTPS"
+    fun run(location: ServerLocation, bestConfirmedProtocolScore: Int): LocationResult {
+        val times = mutableListOf<Long>()
+        val ip = runCatching { java.net.InetAddress.getByName(location.probeHost) }.getOrNull()
+        if (ip != null) {
+            repeat(ATTEMPTS) {
+                val start = System.nanoTime()
+                runCatching {
+                    val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
+                    (factory.createSocket() as SSLSocket).use { s ->
+                        s.connect(InetSocketAddress(ip, 443), TIMEOUT_MS)
+                        s.soTimeout = TIMEOUT_MS
+                        s.sslParameters = s.sslParameters.apply {
+                            serverNames = listOf(SNIHostName(location.probeHost))
+                            endpointIdentificationAlgorithm = "HTTPS"
+                        }
+                        s.startHandshake()
                     }
-                    s.startHandshake()
+                    times.add((System.nanoTime() - start) / 1_000_000)
                 }
-                val ms = (System.nanoTime() - start) / 1_000_000
-                if (best == null || ms < best!!) best = ms
             }
         }
-        val reachable = best != null
+        val median = if (times.isEmpty()) null
+            else times.sorted()[times.size / 2]
+        val reachable = median != null
         return LocationResult(
             location = location,
             reachable = reachable,
-            latencyMs = best,
-            likelihood = LocationRanking.likelihood(reachable, best, location.distanceTier, bestProtocolScore)
+            latencyMs = median,
+            likelihood = LocationRanking.likelihood(
+                reachable, median, location.distanceTier,
+                bestConfirmedProtocolScore, times.size, ATTEMPTS),
+            probeSuccesses = times.size,
+            probeAttempts = ATTEMPTS
         )
     }
 }

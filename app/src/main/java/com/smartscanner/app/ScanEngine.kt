@@ -16,6 +16,9 @@ import kotlin.math.roundToLong
 
 enum class Transport { TCP, TLS, UDP_DNS, UDP }
 
+/** How strong the evidence from a probe is. UDP silence proves nothing. */
+enum class Evidence { CONFIRMED, INCONCLUSIVE, FAILED }
+
 data class Combo(
     val protocol: String,
     val port: Int,
@@ -33,7 +36,8 @@ data class ScanResult(
     val latencyMs: Long?,
     val detailFa: String,
     val score: Int,
-    val detailEn: String = ""
+    val detailEn: String = "",
+    val evidence: Evidence = if (ok) Evidence.CONFIRMED else Evidence.FAILED
 )
 
 object Combos {
@@ -63,8 +67,15 @@ object Ranking {
             latencyMs < 1200 -> 35
             else -> 15
         }
-        // TLS/TCP probes are conclusive; UDP silence is inconclusive, so cap its score.
-        return if (transport == Transport.UDP) minOf(base, 60) else base
+        // Only a verified TLS handshake is full evidence. A bare TCP connect
+        // can be answered by a middlebox, and a DNS reply only proves the
+        // UDP/53 path, so both are capped below TLS.
+        return when (transport) {
+            Transport.TLS -> base
+            Transport.TCP -> minOf(base, 75)
+            Transport.UDP_DNS -> minOf(base, 65)
+            Transport.UDP -> minOf(base, 55)
+        }
     }
 
     fun rank(results: List<ScanResult>): List<ScanResult> =
@@ -74,6 +85,7 @@ object Ranking {
 
 object Probe {
     private const val TIMEOUT_MS = 3500
+    private const val INCONCLUSIVE = "__inconclusive__"
 
     fun run(combo: Combo): ScanResult {
         val start = System.nanoTime()
@@ -85,23 +97,36 @@ object Probe {
                 Transport.UDP -> udp(combo)
             }
             val ms = (System.nanoTime() - start) / 1_000_000
-            ScanResult(combo, true, ms, detail.first, Ranking.score(true, ms, combo.transport), detail.second)
+            if (detail.first == INCONCLUSIVE) {
+                // UDP silence: not a success. Low fixed score, no fake latency.
+                ScanResult(combo, false, null,
+                    "سکوت UDP؛ باز بودن پورت ثابت نشد",
+                    10, "UDP silence; port openness not proven",
+                    Evidence.INCONCLUSIVE)
+            } else {
+                ScanResult(combo, true, ms, detail.first,
+                    Ranking.score(true, ms, combo.transport), detail.second,
+                    Evidence.CONFIRMED)
+            }
         } catch (e: Exception) {
-            ScanResult(combo, false, null, "پاسخی نیامد (${e.javaClass.simpleName})", 0, "No reply (${e.javaClass.simpleName})")
+            ScanResult(combo, false, null, "پاسخی نیامد (${e.javaClass.simpleName})", 0,
+                "No reply (${e.javaClass.simpleName})", Evidence.FAILED)
         }
     }
 
     private fun tcp(combo: Combo): Pair<String,String> {
+        val ip = InetAddress.getByName(combo.host)
         Socket().use { s ->
-            s.connect(InetSocketAddress(combo.host, combo.port), TIMEOUT_MS)
+            s.connect(InetSocketAddress(ip, combo.port), TIMEOUT_MS)
         }
         return "اتصال TCP برقرار شد" to "TCP connection succeeded"
     }
 
     private fun tls(combo: Combo): Pair<String,String> {
         val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
+        val ip = InetAddress.getByName(combo.host)
         (factory.createSocket() as SSLSocket).use { s ->
-            s.connect(InetSocketAddress(combo.host, combo.port), TIMEOUT_MS)
+            s.connect(InetSocketAddress(ip, combo.port), TIMEOUT_MS)
             s.soTimeout = TIMEOUT_MS
             s.sslParameters = s.sslParameters.apply {
                 serverNames = listOf(SNIHostName(combo.host))
@@ -149,7 +174,7 @@ object Probe {
             } catch (e: java.net.PortUnreachableException) {
                 throw e
             } catch (e: java.net.SocketTimeoutException) {
-                return "سکوت UDP؛ قطعی نیست، در Windscribe امتحان شود" to "UDP silence; inconclusive, try it in Windscribe"
+                return INCONCLUSIVE to INCONCLUSIVE
             }
         }
     }

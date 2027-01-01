@@ -35,7 +35,10 @@ object WgConfig {
     }.getOrDefault(false)
 
     /** @throws IllegalArgumentException with a short, key-free reason. */
-    fun parse(text: String): WgConfigInfo {
+    fun parse(rawText: String): WgConfigInfo {
+        // Downloaded configs often start with a UTF-8 BOM; without stripping
+        // it the first [Interface] header is missed and parsing fails.
+        val text = rawText.removePrefix("\uFEFF")
         var section = ""
         var privateKey = ""
         var addresses = listOf<String>()
@@ -71,17 +74,28 @@ object WgConfig {
         }
 
         require(isValidKey(privateKey)) { "PrivateKey missing or invalid" }
-        require(addresses.isNotEmpty()) { "Interface Address missing" }
+        require(addresses.isNotEmpty() && addresses.all { it.contains('/') }) {
+            "Interface Address missing or invalid"
+        }
         require(peers.isNotEmpty()) { "No [Peer] section" }
         val peerInfos = peers.map { p ->
             val pub = p["publickey"] ?: ""
             require(isValidKey(pub)) { "Peer PublicKey missing or invalid" }
             val endpoint = p["endpoint"] ?: ""
             require(endpoint.contains(':')) { "Peer Endpoint missing" }
+            val port = endpoint.substringAfterLast(':').toIntOrNull()
+            require(port != null && port in 1..65535) { "Peer Endpoint port invalid" }
+            p["presharedkey"]?.let {
+                require(isValidKey(it)) { "PresharedKey invalid" }
+            }
+            val allowed = splitList(p["allowedips"] ?: "0.0.0.0/0, ::/0")
+            require(allowed.isNotEmpty() && allowed.all { it.contains('/') }) {
+                "AllowedIPs missing or invalid"
+            }
             WgPeerInfo(
                 publicKey = pub,
                 endpoint = endpoint,
-                allowedIps = splitList(p["allowedips"] ?: "0.0.0.0/0, ::/0"),
+                allowedIps = allowed,
                 persistentKeepalive = p["persistentkeepalive"]?.toIntOrNull()
             )
         }
@@ -107,5 +121,51 @@ object WgConfig {
     fun endpointCountryCode(host: String): String? {
         val first = host.lowercase().substringBefore('.').substringBefore('-')
         return if (first.length == 2 && first.all { it.isLetter() }) first.uppercase() else null
+    }
+
+    /** DNS to actually use: a config without DNS connects but nothing resolves. */
+    fun effectiveDns(dns: List<String>): List<String> =
+        dns.filter { it.isNotBlank() }.ifEmpty { listOf("1.1.1.1") }
+
+    /** MTU to actually use: cap at 1280 so restricted paths do not stall. */
+    fun effectiveMtu(mtu: Int?): Int = minOf(mtu ?: 1280, 1280).coerceAtLeast(576)
+
+    /** Rewrite the first peer endpoint port (same server, other WG port). */
+    fun changeEndpointPort(text: String, newPort: Int): String {
+        require(newPort in 1..65535) { "port invalid" }
+        var done = false
+        return text.removePrefix("\uFEFF").lineSequence().joinToString("\n") { raw ->
+            val line = raw.trim()
+            if (!done && line.lowercase().startsWith("endpoint")) {
+                val value = line.substringAfter('=').trim()
+                val host = value.substringBeforeLast(':')
+                done = true
+                "Endpoint = $host:$newPort"
+            } else raw
+        }
+    }
+
+    /** @return error key or null. ONLY_SELECTED with no apps must not
+     *  silently become a full tunnel. */
+    fun splitError(mode: SplitMode, selected: Set<String>): String? =
+        if (mode == SplitMode.ONLY_SELECTED && selected.isEmpty())
+            "split-empty" else null
+}
+
+enum class HandshakeVerdict { CONNECTED, NO_HANDSHAKE, STALE_HANDSHAKE }
+
+/** Pure verdict from WireGuard statistics: a tunnel is only "connected"
+ *  when a recent handshake exists. setState(UP) alone proves nothing. */
+object HandshakeCheck {
+    fun evaluate(
+        latestHandshakeEpochMs: Long,
+        nowMs: Long,
+        rxBytes: Long,
+        txBytes: Long
+    ): HandshakeVerdict = when {
+        latestHandshakeEpochMs <= 0L -> HandshakeVerdict.NO_HANDSHAKE
+        nowMs - latestHandshakeEpochMs > 180_000L && rxBytes == 0L ->
+            HandshakeVerdict.STALE_HANDSHAKE
+        else -> HandshakeVerdict.CONNECTED
     }
 }
