@@ -164,8 +164,9 @@ class VpnManager(context: Context) {
         var outcome = ConnectOutcome(HandshakeVerdict.NO_HANDSHAKE, 0, 0, 0)
         while (System.currentTimeMillis() < deadline) {
             val stats = runCatching { backend.getStatistics(tunnel) }.getOrNull()
-            val peerStats = stats?.peers()?.firstOrNull()
-            val handshake = peerStats?.latestHandshakeEpochMillis() ?: 0L
+            val peerKey = stats?.peers()?.firstOrNull()
+            val peerStats = peerKey?.let { stats.peer(it) }
+            val handshake = peerStats?.latestHandshakeEpochMillis ?: 0L
             val rx = stats?.totalRx() ?: 0L
             val tx = stats?.totalTx() ?: 0L
             // Real success: handshake + download > 0 + HTTPS through tunnel.
@@ -213,8 +214,9 @@ class VpnManager(context: Context) {
 
     /** Latest handshake epoch ms, or 0 if none/unavailable. */
     fun latestHandshakeEpochMs(): Long = runCatching {
-        backend.getStatistics(tunnel).peers().firstOrNull()
-            ?.latestHandshakeEpochMillis() ?: 0L
+        val stats = backend.getStatistics(tunnel)
+        val key = stats.peers().firstOrNull() ?: return@runCatching 0L
+        stats.peer(key)?.latestHandshakeEpochMillis ?: 0L
     }.getOrDefault(0L)
 
     /** (rxBytes, txBytes) or null if unavailable. */
