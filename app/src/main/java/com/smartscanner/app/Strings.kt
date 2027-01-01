@@ -7,7 +7,7 @@ class Strings(val fa: Boolean) {
         else n.toString().map { c -> if (c in '0'..'9') "۰۱۲۳۴۵۶۷۸۹"[c - '0'] else c }.joinToString("")
 
     val appTitle get() = "Smart Scanner"
-    val appSubtitle get() = if (fa) "بهترین لوکیشن و پروتکل \u2066Windscribe\u2069" else "Best Windscribe location & protocol on your network"
+    val appSubtitle get() = if (fa) "بهترین لوکیشن و پروتکل \u2066Windscribe\u2069" else "Best Windscribe location & protocol"
     val langButton get() = if (fa) "EN" else "فا"
     val tabScan get() = if (fa) "اسکن" else "Scan"
     val tabLocations get() = if (fa) "لوکیشن‌ها" else "Locations"

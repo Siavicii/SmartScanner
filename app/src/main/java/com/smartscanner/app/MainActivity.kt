@@ -60,6 +60,8 @@ class MainActivity : Activity() {
     private var lastBest: ScanResult? = null
     private var lastReasons: Map<String, Adjusted> = emptyMap()
     private var scanCount = 0
+    private var dotMatrix: DotMatrixView? = null
+    private var statusTiles: LinearLayout? = null
 
     private val bg = Color.BLACK
     private val surface = 0xFF101012.toInt()
@@ -134,8 +136,13 @@ class MainActivity : Activity() {
         showTab()
     }
 
-    private fun showTab() = when (tab) {
-        0 -> showScan(); 1 -> showLocationsIntro(); 2 -> showGuide(); else -> showPrivacy()
+    private fun showTab() {
+        when (tab) {
+            0 -> showScan(); 1 -> showLocationsIntro(); 2 -> showGuide(); else -> showPrivacy()
+        }
+        content.alpha = 0f
+        content.translationY = dp(14).toFloat()
+        content.animate().alpha(1f).translationY(0f).setDuration(240).start()
     }
 
     private fun header(): View {
@@ -203,7 +210,7 @@ class MainActivity : Activity() {
 
     // ---------- M3 text helpers ----------
     private fun text(t: String, size: Float, color: Int, bold: Boolean = false,
-                     singleLine: Boolean = false, lineMult: Float = 1.45f) = TextView(this).apply {
+                     singleLine: Boolean = false, lineMult: Float = 1.35f) = TextView(this).apply {
         text = t; textSize = size
         typeface = if (bold) fontBold else fontRegular
         setTextColor(color)
@@ -263,20 +270,58 @@ class MainActivity : Activity() {
     }
 
 
-    /** SmartProxy-style dot matrix header decoration. */
-    private fun dotGrid(): View = object : View(this) {
-        private val paint = android.graphics.Paint().apply { color = 0xFF2A2A2E.toInt(); isAntiAlias = true }
-        override fun onMeasure(w: Int, h: Int) {
-            val width = MeasureSpec.getSize(w)
-            setMeasuredDimension(width, dp(72))
+    /** SmartProxy dot-matrix flag: idle dim, scanning pulse, flag wave. */
+    private fun dotMatrixBlock(): View {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        dotMatrix = DotMatrixView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+            contentDescription = if (s.fa) "پرچم لوکیشن پیشنهادی" else "Recommended location flag"
         }
-        override fun onDraw(canvas: android.graphics.Canvas) {
-            val cols = 18; val rows = 5
-            val stepX = width.toFloat() / cols; val stepY = height.toFloat() / rows
-            for (r in 0 until rows) for (c in 0 until cols)
-                canvas.drawCircle(stepX * (c + 0.5f), stepY * (r + 0.5f), dp(3).toFloat(), paint)
+        box.addView(dotMatrix)
+        statusTiles = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+                .apply { setMargins(0, dp(2), 0, dp(UiTokens.GAP)) }
         }
-    }.apply { layoutParams = LinearLayout.LayoutParams(-1, dp(72)) }
+        box.addView(statusTiles)
+        updateDotMatrix()
+        return box
+    }
+
+    private fun predictedLocation(): ServerLocation? {
+        val history = loadHistory()
+        val e = AdaptiveEngine.predictBest(history.values.filter { it.key.startsWith("loc:") },
+            System.currentTimeMillis()) ?: return null
+        return Locations.all.firstOrNull { "loc:${it.probeHost}" == e.key }
+    }
+
+    private fun updateDotMatrix(scanning: Boolean = false) {
+        val dm = dotMatrix ?: return
+        val bestLoc = lastLocations.firstOrNull { it.reachable }?.location
+        val shown = bestLoc ?: predictedLocation()
+        when {
+            scanning -> dm.setScanning()
+            shown != null -> dm.setFlag(shown.code)
+            else -> dm.setIdle()
+        }
+        val label = when {
+            scanning -> if (s.fa) "اسکن" else "SCAN"
+            shown != null -> shown.code
+            else -> if (s.fa) "آماده" else "READY"
+        }
+        statusTiles?.let { tiles ->
+            tiles.removeAllViews()
+            label.forEach { ch ->
+                tiles.addView(text(ch.toString(), UiTokens.TITLE_S, secondary, bold = true, singleLine = true).apply {
+                    background = shape(surface, 10, outline)
+                    gravity = Gravity.CENTER
+                    layoutParams = LinearLayout.LayoutParams(dp(38), dp(44))
+                        .apply { setMargins(dp(3), 0, dp(3), 0) }
+                })
+            }
+        }
+    }
 
     private fun chipsRow(): View {
         val row = LinearLayout(this).apply {
@@ -286,7 +331,7 @@ class MainActivity : Activity() {
         }
         listOf(
             if (s.fa) "${s.num(14)} لوکیشن" else "14 locations",
-            if (s.fa) "${s.num(10)} پروتکل/پورت" else "10 protocol/ports",
+            if (s.fa) "${s.num(10)} پروتکل" else "10 protocols",
             if (s.fa) "هوش روی گوشی" else "On-device AI"
         ).forEach { label ->
             row.addView(text(label, UiTokens.LABEL, lime, bold = true, singleLine = true).apply {
@@ -359,7 +404,7 @@ class MainActivity : Activity() {
 
     private fun showScan() {
         content.removeAllViews()
-        content.addView(dotGrid())
+        content.addView(dotMatrixBlock())
         val netCard = card()
         netCard.addView(row(
             text(s.currentNetwork, UiTokens.BODY_S, secondary, bold = true),
@@ -391,8 +436,9 @@ class MainActivity : Activity() {
             if (parts.isNotEmpty()) aiCard.addView(body(s.aiPredicted(parts.joinToString("  +  ")), UiTokens.BODY, onSurface))
             aiCard.addView(body(s.aiLearned(scanCount), UiTokens.BODY_S))
             aiCard.addView(Button(this).apply {
-                text = s.clearHistory; textSize = UiTokens.BODY_S; typeface = fontRegular; isAllCaps = false
-                setTextColor(secondary); background = ripple(Color.TRANSPARENT, 24, outline)
+                text = "🗑  " + s.clearHistory; textSize = UiTokens.BODY_S; typeface = fontBold; isAllCaps = false
+                setTextColor(lime); background = ripple(surfaceHi, 24, outline)
+                setPadding(dp(16), 0, dp(16), 0)
                 minHeight = dp(UiTokens.TOUCH)
                 layoutParams = LinearLayout.LayoutParams(-2, dp(UiTokens.TOUCH))
                     .apply { setMargins(0, dp(UiTokens.GAP_S), 0, 0) }
@@ -430,6 +476,7 @@ class MainActivity : Activity() {
     }
 
     private fun runScan() {
+        updateDotMatrix(scanning = true)
         scanButton.isEnabled = false
         scanButton.text = s.scanning
         progressBar.visibility = View.VISIBLE
@@ -488,6 +535,7 @@ class MainActivity : Activity() {
             val info = runCatching { infoFuture.get() }.getOrNull()
             val speed = runCatching { speedFuture.get() }.getOrNull()
             runOnUiThread {
+                updateDotMatrix()
                 progressBar.visibility = View.GONE
                 progressLabel.text = buildString {
                     if (info != null) append(s.ipLine(info.ip))
@@ -500,6 +548,7 @@ class MainActivity : Activity() {
             }
           } catch (e: Exception) {
             runOnUiThread {
+                updateDotMatrix()
                 progressBar.visibility = View.GONE
                 progressLabel.text = s.scanError
                 scanButton.isEnabled = true

@@ -2,9 +2,9 @@
 
 ![Smart Scanner icon](docs/icon-512.png)
 
-**نسخه 2.0.0:** رابط به سبک SmartProxy (مشکی + لایمویی)، دوزبانه فارسی/انگلیسی با سوییچ زبان، راهنمای کوتاه ۴ قدمه، آیکون جدید با الهام از SmartProxy و امتیازدهی تطبیقی روی گوشی که از اسکن‌های قبلی یاد می‌گیرد و بهترین لوکیشن/پروتکل را پیش‌بینی و دلیلش را توضیح می‌دهد؛ یادگیری فقط روی گوشی است و داده‌ای ارسال نمی‌شود.
+**نسخه 2.1.0:** رابط به سبک SmartProxy (مشکی + لایمویی)، دوزبانه فارسی/انگلیسی با سوییچ زبان، راهنمای کوتاه ۴ قدمه، آیکون جدید با الهام از SmartProxy و امتیازدهی تطبیقی روی گوشی که از اسکن‌های قبلی یاد می‌گیرد و بهترین لوکیشن/پروتکل را پیش‌بینی و دلیلش را توضیح می‌دهد؛ یادگیری فقط روی گوشی است و داده‌ای ارسال نمی‌شود.
 
-**v2.0.0:** SmartProxy-style UI (black + lime), bilingual Persian/English with in-app language switch, short 4-step guide, new icon inspired by SmartProxy, and on-device adaptive scoring that learns from previous scans, predicts the best location/protocol and explains why; learning stays on the phone, nothing is uploaded.
+**v2.1.0:** SmartProxy-style UI (black + lime), bilingual Persian/English with in-app language switch, short 4-step guide, new icon inspired by SmartProxy, and on-device adaptive scoring that learns from previous scans, predicts the best location/protocol and explains why; learning stays on the phone, nothing is uploaded.
 
 اپ اندروید بومی (Kotlin بومی اندروید) برای پیدا کردن بهترین پروتکل و پورت **Windscribe** روی اینترنت فعلی گوشی، همراه با راهنمای قدم‌به‌قدم تنظیم آن در برنامه Windscribe.
 

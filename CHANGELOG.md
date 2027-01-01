@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0
+- Dot-matrix flag exactly like SmartProxy: 21x11 dots show the predicted/best location's country flag with a 3D cloth-wave animation, lime radar pulse while scanning, dim grid when idle, status letter tiles (e.g. UAE / SCAN / READY) under the matrix
+- Tab transitions fade/slide like SmartProxy
+- Launcher icon redesigned and re-proportioned: smaller centred radar on lime, no extra bottom line, inside adaptive safe zone; adaptive + round + monochrome + PNG all densities, verified inside the APK
+- UI fixes from on-device screenshots: header subtitle no longer truncated, chips no longer truncated ("10 protocols"), Clear-history button now clearly tappable (filled, outlined, lime), tighter line spacing
+- 26 unit tests (3 new flag-grid tests); still only INTERNET + ACCESS_NETWORK_STATE, backup off
+
 ## 2.0.0
 - Fixed launcher icon showing the default Android robot: v1.3.0 adaptive-icon vectors contained invalid arc path data for circles, so the icon failed to inflate; new lime/black radar icon with valid two-arc circles, adaptive + round + monochrome + PNG all densities, verified inside the APK
 - Fixed app not working: header no longer loads the adaptive icon in-app (dedicated header vector), scan runs on separate probe pool with error handling so the button never stays stuck

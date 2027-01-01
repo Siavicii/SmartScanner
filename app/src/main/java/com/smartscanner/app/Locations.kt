@@ -23,7 +23,9 @@ data class ServerLocation(
     val noteFa: String,
     val countryEn: String = "",
     val cityEn: String = "",
-    val noteEn: String = ""
+    val noteEn: String = "",
+    /** ISO country code for the dot-matrix flag. */
+    val code: String = ""
 )
 
 data class LocationResult(
@@ -39,20 +41,20 @@ data class LocationResult(
 
 object Locations {
     val all: List<ServerLocation> = listOf(
-        ServerLocation("ترکیه", "استانبول", "🇹🇷", "tr.archive.ubuntu.com", 0, "نزدیک‌ترین لوکیشن؛ معمولاً کمترین تأخیر از ایران", "Türkiye", "Istanbul", "Nearest location; usually lowest latency from Iran"),
-        ServerLocation("امارات", "دبی", "🇦🇪", "ae.archive.ubuntu.com", 0, "نزدیک و سریع، ولی گاهی شلوغ", "UAE", "Dubai", "Near and fast, but sometimes crowded"),
-        ServerLocation("هلند", "آمستردام", "🇳🇱", "nl.archive.ubuntu.com", 1, "یکی از پایدارترین لوکیشن‌های اروپایی", "Netherlands", "Amsterdam", "One of the most stable European locations"),
-        ServerLocation("آلمان", "فرانکفورت", "🇩🇪", "de.archive.ubuntu.com", 1, "سرورهای زیاد و مسیرهای متنوع", "Germany", "Frankfurt", "Many servers and diverse routes"),
-        ServerLocation("فرانسه", "پاریس", "🇫🇷", "fr.archive.ubuntu.com", 1, "مسیر اروپایی خوب", "France", "Paris", "Good European route"),
-        ServerLocation("سوئیس", "زوریخ", "🇨🇭", "ch.archive.ubuntu.com", 1, "پایدار، گاهی کندتر", "Switzerland", "Zurich", "Stable, sometimes slower"),
-        ServerLocation("اتریش", "وین", "🇦🇹", "at.archive.ubuntu.com", 1, "اروپای مرکزی، تأخیر مناسب", "Austria", "Vienna", "Central Europe, decent latency"),
-        ServerLocation("لهستان", "ورشو", "🇵🇱", "pl.archive.ubuntu.com", 1, "گاهی از مسیرهای دیگر رد می‌شود", "Poland", "Warsaw", "Sometimes passes where others do not"),
-        ServerLocation("سوئد", "استکهلم", "🇸🇪", "se.archive.ubuntu.com", 2, "شمال اروپا، تأخیر بیشتر", "Sweden", "Stockholm", "Northern Europe, higher latency"),
-        ServerLocation("انگلستان", "لندن", "🇬🇧", "gb.archive.ubuntu.com", 2, "مسیر خوب ولی دورتر", "United Kingdom", "London", "Good route but farther"),
-        ServerLocation("کانادا", "تورنتو", "🇨🇦", "ca.archive.ubuntu.com", 3, "دور؛ فقط وقتی اروپا جواب نداد", "Canada", "Toronto", "Far; only if Europe fails"),
-        ServerLocation("آمریکا شرق", "نیویورک", "🇺🇸", "us.archive.ubuntu.com", 3, "دور و پرتأخیر از ایران", "USA East", "New York", "Far and high-latency from Iran"),
-        ServerLocation("سنگاپور", "سنگاپور", "🇸🇬", "sg.archive.ubuntu.com", 2, "آسیا؛ گاهی مسیر جایگزین خوبی است", "Singapore", "Singapore", "Asia; sometimes a good alternative route"),
-        ServerLocation("ژاپن", "توکیو", "🇯🇵", "jp.archive.ubuntu.com", 3, "دور؛ گزینه آخر", "Japan", "Tokyo", "Far; last resort")
+        ServerLocation("ترکیه", "استانبول", "🇹🇷", "tr.archive.ubuntu.com", 0, "نزدیک‌ترین لوکیشن؛ معمولاً کمترین تأخیر از ایران", "Türkiye", "Istanbul", "Nearest location; usually lowest latency from Iran", "TR"),
+        ServerLocation("امارات", "دبی", "🇦🇪", "ae.archive.ubuntu.com", 0, "نزدیک و سریع، ولی گاهی شلوغ", "UAE", "Dubai", "Near and fast, but sometimes crowded", "AE"),
+        ServerLocation("هلند", "آمستردام", "🇳🇱", "nl.archive.ubuntu.com", 1, "یکی از پایدارترین لوکیشن‌های اروپایی", "Netherlands", "Amsterdam", "One of the most stable European locations", "NL"),
+        ServerLocation("آلمان", "فرانکفورت", "🇩🇪", "de.archive.ubuntu.com", 1, "سرورهای زیاد و مسیرهای متنوع", "Germany", "Frankfurt", "Many servers and diverse routes", "DE"),
+        ServerLocation("فرانسه", "پاریس", "🇫🇷", "fr.archive.ubuntu.com", 1, "مسیر اروپایی خوب", "France", "Paris", "Good European route", "FR"),
+        ServerLocation("سوئیس", "زوریخ", "🇨🇭", "ch.archive.ubuntu.com", 1, "پایدار، گاهی کندتر", "Switzerland", "Zurich", "Stable, sometimes slower", "CH"),
+        ServerLocation("اتریش", "وین", "🇦🇹", "at.archive.ubuntu.com", 1, "اروپای مرکزی، تأخیر مناسب", "Austria", "Vienna", "Central Europe, decent latency", "AT"),
+        ServerLocation("لهستان", "ورشو", "🇵🇱", "pl.archive.ubuntu.com", 1, "گاهی از مسیرهای دیگر رد می‌شود", "Poland", "Warsaw", "Sometimes passes where others do not", "PL"),
+        ServerLocation("سوئد", "استکهلم", "🇸🇪", "se.archive.ubuntu.com", 2, "شمال اروپا، تأخیر بیشتر", "Sweden", "Stockholm", "Northern Europe, higher latency", "SE"),
+        ServerLocation("انگلستان", "لندن", "🇬🇧", "gb.archive.ubuntu.com", 2, "مسیر خوب ولی دورتر", "United Kingdom", "London", "Good route but farther", "GB"),
+        ServerLocation("کانادا", "تورنتو", "🇨🇦", "ca.archive.ubuntu.com", 3, "دور؛ فقط وقتی اروپا جواب نداد", "Canada", "Toronto", "Far; only if Europe fails", "CA"),
+        ServerLocation("آمریکا شرق", "نیویورک", "🇺🇸", "us.archive.ubuntu.com", 3, "دور و پرتأخیر از ایران", "USA East", "New York", "Far and high-latency from Iran", "US"),
+        ServerLocation("سنگاپور", "سنگاپور", "🇸🇬", "sg.archive.ubuntu.com", 2, "آسیا؛ گاهی مسیر جایگزین خوبی است", "Singapore", "Singapore", "Asia; sometimes a good alternative route", "SG"),
+        ServerLocation("ژاپن", "توکیو", "🇯🇵", "jp.archive.ubuntu.com", 3, "دور؛ گزینه آخر", "Japan", "Tokyo", "Far; last resort", "JP")
     )
 }
 
