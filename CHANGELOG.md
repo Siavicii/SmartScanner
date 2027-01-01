@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.2
+- Vazirmatn fonts (Regular/Bold) and launcher icon PNGs (all densities) are now committed to the repository, so the GitHub-built APK includes the Persian font and full icon set — identical to the locally built APK
+- Built, signature-verified and released directly on GitHub; same signing key, updates over v2.1.1
+
 ## 2.1.1
 - Release signing wired to GitHub Actions secrets (KEYSTORE_BASE64 decoded in CI, KEYSTORE_PASSWORD/KEY_ALIAS/KEY_PASSWORD via env); the official APK is now built, signature-verified and released directly on GitHub, only the latest release kept
 - Fail-closed: packaging a release build without signing credentials now fails with a clear error instead of silently producing an unsigned/debug-signed APK; unit tests/lint are unaffected
