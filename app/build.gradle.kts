@@ -43,8 +43,8 @@ android {
         applicationId = "com.smartscanner.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "3.1.1"
+        versionCode = 13
+        versionName = "3.1.2"
     }
     signingConfigs {
         if (hasReleaseSigning) {

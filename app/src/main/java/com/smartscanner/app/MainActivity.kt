@@ -805,6 +805,44 @@ class MainActivity : Activity() {
             }
         })
         importCard.addView(gap(UiTokens.GAP_S))
+        importCard.addView(body(s.wgLocationsTitle, UiTokens.BODY, onSurface))
+        importCard.addView(body(s.wgLocationsNote, UiTokens.BODY_S))
+        val wgCodes = listOf("NL", "DE", "FR", "CH", "AT", "PL", "SE", "GB")
+        val selectedWg = prefs.getStringSet("wg_locations", wgCodes.toSet()) ?: wgCodes.toSet()
+        var rowBox = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        wgCodes.forEachIndexed { i, code ->
+            if (i % 4 == 0 && i > 0) {
+                importCard.addView(rowBox)
+                rowBox = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            }
+            val loc = Locations.all.first { it.code == code }
+            val selected = code in selectedWg
+            rowBox.addView(Button(this).apply {
+                text = "${loc.flag} ${countryName(loc)}"
+                textSize = UiTokens.LABEL; typeface = fontBold; isAllCaps = false
+                setTextColor(if (selected) Color.BLACK else lime)
+                background = ripple(if (selected) lime else surfaceHi, 24, outline)
+                minHeight = dp(UiTokens.TOUCH)
+                setPadding(dp(4), dp(8), dp(4), dp(8))
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                    .apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
+                isSelected = selected
+                setOnClickListener {
+                    val cur = (prefs.getStringSet("wg_locations", wgCodes.toSet())
+                        ?: wgCodes.toSet()).toMutableSet()
+                    if (code in cur) cur.remove(code) else cur.add(code)
+                    prefs.edit().putStringSet("wg_locations", cur).apply()
+                    showVpn()
+                }
+            })
+        }
+        importCard.addView(rowBox)
+        val suggestedWg = lastLocations.firstOrNull {
+            it.reachable && it.location.code in selectedWg
+        }?.location ?: Locations.all.first { it.code in selectedWg || it.code == "NL" }
+        importCard.addView(body(s.wgSuggestedConfig(countryName(suggestedWg)),
+            UiTokens.BODY, lime))
+        importCard.addView(gap(UiTokens.GAP_S))
         val paste = EditText(this).apply {
             hint = s.vpnPasteHint
             setTextColor(onSurface); setHintTextColor(secondary)

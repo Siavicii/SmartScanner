@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.1.2
+- WireGuard config guidance corrected: Dubai/UAE and Türkiye are not in the Windscribe config generator, so config suggestions are limited to European locations the user marks as present in their account list; UAE/Türkiye remain only for the official app/extension path. Port 443 first, then 80, then 53
+
 ## 3.1.1
 - Real tunnel success criteria: connected only after a WireGuard handshake + download > 0 + a successful HTTPS request through the tunnel; otherwise the tunnel is closed and the failure is classified (no handshake / no traffic / HTTPS failed / dropped)
 - Iran-calibrated probe order (WStunnel 443, WireGuard 80, Stealth 443, TCP 123, Stealth 8080/80, WireGuard 123/443/53) with high-UDP-port warnings; health-first ranking, missing data at the bottom, percentages only from successful probes
