@@ -2,7 +2,7 @@
 
 ## 3.2.0
 - Connection method selector in the VPN tab: AmneziaWG (new default), WireGuard, OpenVPN TCP
-- AmneziaWG real connection inside the app via the Apache-2.0 embeddable tunnel library (com.zaneschepke:amneziawg-android 2.0.7): same official WireGuard config the user generated, plus client-side junk packets (Jc=8, Jmin=40, Jmax=300) before the handshake to blur the connection start. S1-S4/H1-H4 are never invented (they must match the server; Windscribe's config servers are plain WireGuard) and are preserved if the user's own config carries them. Verified connect (handshake + download + HTTPS), split tunnelling, encrypted config storage — same as WireGuard
+- AmneziaWG real connection inside the app via the Apache-2.0 embeddable tunnel library (com.zaneschepke:amneziawg-android 1.4.0): same official WireGuard config the user generated, plus client-side junk packets (Jc=8, Jmin=40, Jmax=300) before the handshake to blur the connection start. S1-S4/H1-H4 are never invented (they must match the server; Windscribe's config servers are plain WireGuard) and are preserved if the user's own config carries them. Verified connect (handshake + download + HTTPS), split tunnelling, encrypted config storage — same as WireGuard
 - OpenVPN TCP: import the official .ovpn config, the app rewrites it to TCP on port 443/123/8080, really probes the TCP path to the server, and hands the profile to OpenVPN for Android to connect. The Android OpenVPN engine (ics-openvpn) is GPLv2, so it is deliberately not bundled; the handoff uses its public import intent. Config stored encrypted on the phone
 - Same signing key, updates over v3.1.3
 
