@@ -48,13 +48,13 @@ object Combos {
         Combo("WStunnel", 443, Transport.TLS, "cp.cloudflare.com", "تونل روی وب‌سوکت/HTTPS؛ معمولاً بهترین مسیر در شبکه محدود", "Tunnel over WebSocket/HTTPS; usually best on restricted networks"),
         Combo("WireGuard", 80, Transport.UDP, "1.1.1.1", "WireGuard روی پورت وب", "WireGuard on the web port"),
         Combo("Stealth", 443, Transport.TLS, "cp.cloudflare.com", "مثل ترافیک HTTPS معمولی", "Looks like normal HTTPS"),
-        Combo("Stealth", 123, Transport.TCP, "cp.cloudflare.com", "پورت NTP روی TCP", "NTP port over TCP"),
-        Combo("Stealth", 8080, Transport.TCP, "cp.cloudflare.com", "پورت پروکسی وب", "Web proxy port"),
-        Combo("Stealth", 80, Transport.TCP, "cp.cloudflare.com", "پورت وب معمولی", "Standard web port"),
+        Combo("Stealth", 123, Transport.TCP, "portquiz.net", "پورت NTP روی TCP", "NTP port over TCP"),
+        Combo("Stealth", 8080, Transport.TCP, "portquiz.net", "پورت پروکسی وب", "Web proxy port"),
+        Combo("Stealth", 80, Transport.TCP, "portquiz.net", "پورت وب معمولی", "Standard web port"),
         Combo("WireGuard", 123, Transport.UDP, "1.1.1.1", "WireGuard روی پورت NTP", "WireGuard on the NTP port"),
         Combo("WireGuard", 443, Transport.UDP, "1.1.1.1", "سریع‌ترین پروتکل، اگر UDP باز باشد", "Fastest protocol, if UDP is open"),
         Combo("WireGuard", 53, Transport.UDP_DNS, "1.1.1.1", "پورت DNS؛ گاهی از فیلتر رد می‌شود", "DNS port; sometimes passes filters"),
-        Combo("OpenVPN", 443, Transport.TCP, "cp.cloudflare.com", "TCP روی ۴۴۳؛ کندتر ولی پایدار", "TCP on 443; slower but stable"),
+        Combo("OpenVPN", 443, Transport.TCP, "portquiz.net", "TCP روی ۴۴۳؛ کندتر ولی پایدار", "TCP on 443; slower but stable"),
         Combo("IKEv2", 500, Transport.UDP, "1.1.1.1", "پورت استاندارد IKEv2", "Standard IKEv2 port"),
         Combo("IKEv2", 4500, Transport.UDP, "1.1.1.1", "NAT-T برای IKEv2", "NAT-T for IKEv2"),
         Combo("WireGuard", 51820, Transport.UDP, "1.1.1.1", "پورت پیش‌فرض؛ پورت بالای UDP اغلب بسته است", "Default port; high UDP ports are often blocked"),
@@ -280,4 +280,28 @@ object LeakCheck {
     fun dnsResolves(): Boolean = runCatching {
         InetAddress.getAllByName("example.com").isNotEmpty()
     }.getOrDefault(false)
+}
+
+/** Baseline internet check: judge nothing if the base connection is down. */
+object BaseCheck {
+    fun online(): Boolean {
+        val dns = runCatching { InetAddress.getByName("cp.cloudflare.com") }.isSuccess
+        if (!dns) return false
+        return listOf("cp.cloudflare.com", "one.one.one.one").any { host ->
+            runCatching {
+                val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
+                val ip = InetAddress.getByName(host)
+                (factory.createSocket() as SSLSocket).use { s ->
+                    s.connect(InetSocketAddress(ip, 443), 4000)
+                    s.soTimeout = 4000
+                    s.sslParameters = s.sslParameters.apply {
+                        serverNames = listOf(SNIHostName(host))
+                        endpointIdentificationAlgorithm = "HTTPS"
+                    }
+                    s.startHandshake()
+                }
+                true
+            }.getOrDefault(false)
+        }
+    }
 }

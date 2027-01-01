@@ -23,11 +23,24 @@ class LocationRankingTest {
         assertTrue(strong > weak)
     }
 
-    @Test fun rankPutsMostLikelyFirst() {
-        val a = LocationResult(Locations.all[0], true, 300, 40)
-        val b = LocationResult(Locations.all[1], true, 80, 90)
-        val c = LocationResult(Locations.all[2], false, null, 0)
+    @Test fun rankPutsMostEvidenceFirstNotDistance() {
+        val a = LocationResult(Locations.all[0], true, 50, 90, 2, 4, 1)
+        val b = LocationResult(Locations.all[1], true, 200, 40, 4, 4, 2)
+        val c = LocationResult(Locations.all[2], false, null, 0, 0, 4, 0)
         assertEquals(listOf(b, a, c), LocationRanking.rank(listOf(a, c, b)))
+    }
+
+    @Test fun gradeNeedsRealSuccesses() {
+        assertEquals(EvidenceGrade.UNKNOWN,
+            LocationResult(Locations.all[0], false, null, 0, 0, 4, 0).grade)
+        assertEquals(EvidenceGrade.WEAK,
+            LocationResult(Locations.all[0], false, 50, 0, 1, 4, 1).grade)
+        assertEquals(EvidenceGrade.STRONG,
+            LocationResult(Locations.all[0], true, 50, 80, 4, 4, 2).grade)
+    }
+
+    @Test fun everyLocationHasTwoProbeHosts() {
+        assertTrue(Locations.all.all { it.probeHost.isNotEmpty() && it.probeHost2.isNotEmpty() })
     }
 
     @Test fun locationsCoverExpectedCountries() {

@@ -63,9 +63,37 @@ class Strings(val fa: Boolean) {
     val noPathReply get() = if (fa) "پاسخی از مسیر نیامد" else "No reply from this path"
     val bestComboHint get() = if (fa) "همین لوکیشن، پروتکل و پورت را طبق تب «راهنما» در Windscribe تنظیم کن. اگر وصل نشد، گزینه بعدی لیست را امتحان کن."
         else "Set this location, protocol and port in Windscribe as shown in the Guide tab. If it fails, try the next option in the list."
-    val locationsByLikelihood get() = if (fa) "لوکیشن‌ها بر اساس احتمال اتصال" else "Locations by connection likelihood"
-    val locationsNote get() = if (fa) "تخمین بر اساس دست‌دادن واقعی TLS با تأیید نام میزبان تا مقصد نماینده هر کشور + نتیجه پروتکل + سابقه اسکن‌های قبلی روی گوشی؛ تضمین اتصال نیست و سرور واقعی Windscribe مستقیم تست نمی‌شود."
-        else "Estimated from real TLS handshakes with hostname verification to a representative endpoint per country + protocol results + past scans on this phone; not a guarantee, and real Windscribe servers are not tested directly."
+    val locationsByLikelihood get() = if (fa) "لوکیشن‌ها بر اساس شواهد واقعی" else "Locations by real evidence"
+    val locationsNote get() = if (fa) "هر لوکیشن با دو مقصد مستقل و چهار دست‌دادن واقعی TLS تست شد؛ درصد ساختگی نداریم، فقط تعداد موفقیت و تأخیر. سرور واقعی Windscribe مستقیم تست نمی‌شود، پس این شواهد مسیر است نه تضمین اتصال."
+        else "Each location was tested with two independent endpoints and four real TLS handshakes; no fake percentages, only successes and latency. Real Windscribe servers are not tested directly, so this is path evidence, not a guarantee."
+    fun gradeText(g: EvidenceGrade): String = when (g) {
+        EvidenceGrade.STRONG -> if (fa) "شواهد قوی" else "Strong evidence"
+        EvidenceGrade.MEDIUM -> if (fa) "شواهد متوسط" else "Medium evidence"
+        EvidenceGrade.WEAK -> if (fa) "شواهد ضعیف" else "Weak evidence"
+        EvidenceGrade.UNKNOWN -> if (fa) "نامشخص" else "Unknown"
+    }
+    fun probeCount(ok: Int, total: Int) = if (fa) "${num(ok)} از ${num(total)} تست موفق" else "$ok/$total probes OK"
+    val scanSummaryTitle get() = if (fa) "خلاصه اسکن" else "Scan summary"
+    fun scanSummary(confirmed: Int, failed: Int, unknown: Int, locOk: Int, locTotal: Int) =
+        if (fa) "پروتکل‌ها: ${num(confirmed)} تأییدشده، ${num(failed)} ناموفق، ${num(unknown)} نامشخص. لوکیشن‌ها: ${num(locOk)} از ${num(locTotal)} حداقل دو تست موفق داشتند."
+        else "Protocols: $confirmed confirmed, $failed failed, $unknown inconclusive. Locations: $locOk of $locTotal had at least two successful probes."
+    val scanVpnWarning get() = if (fa) "⚠️ VPN روشن است؛ اسکن از داخل VPN انجام می‌شود و نتیجه لوکیشن برای شبکه واقعی تو معتبر نیست. VPN را خاموش کن و دوباره اسکن بگیر."
+        else "⚠️ A VPN is on; the scan runs through it and location results are not valid for your real network. Turn the VPN off and scan again."
+    val scanBaseDown get() = if (fa) "❌ اینترنت پایه پاسخ نداد (DNS یا HTTPS)، پس اسکن را متوقف کردم و لوکیشنی پیشنهاد نمی‌دهم. اتصال را بررسی کن، VPN را خاموش کن و دوباره بزن."
+        else "❌ Base internet did not answer (DNS or HTTPS), so the scan stopped and no location is suggested. Check the connection, turn the VPN off and retry."
+    val vpnPermissionDenied get() = if (fa) "اجازه VPN داده نشد؛ بدون آن اتصال ممکن نیست. دوباره «وصل شو» را بزن و اجازه را تأیید کن."
+        else "VPN permission was denied; connecting is impossible without it. Tap Connect again and allow it."
+    val vpnNoConfigMsg get() = if (fa) "هنوز کانفیگی ذخیره نشده؛ اول کانفیگ رسمی WireGuard را پایین همین صفحه وارد و ذخیره کن، بعد وصل شو."
+        else "No config saved yet; import and save the official WireGuard config below first, then connect."
+    val vpnOvpnUseCard get() = if (fa) "روش OpenVPN TCP انتخاب شده؛ اتصالش از کارت OpenVPN پایین همین صفحه است: کانفیگ را ذخیره کن و دکمه تست مسیر پورت ۴۴۳ را بزن."
+        else "OpenVPN TCP is selected; connect from the OpenVPN card below: save the config and tap the port 443 path test."
+    fun vpnVerdictText(v: HandshakeVerdict): String = when (v) {
+        HandshakeVerdict.NO_HANDSHAKE -> vpnNoHandshake
+        HandshakeVerdict.NO_TRAFFIC -> if (fa) "❌ هندشیک آمد ولی دانلودی نیامد؛ تونل را بستم. سرور یا مسیر ترافیک را رد می‌کند؛ پورت یا لوکیشن دیگری را امتحان کن." else "❌ Handshake arrived but no download followed; tunnel closed. Try another port or location."
+        HandshakeVerdict.HTTPS_FAILED -> if (fa) "❌ هندشیک و ترافیک آمد ولی HTTPS از داخل تونل رد نشد؛ تونل را بستم. DNS یا مسیر سرور مشکل دارد؛ لوکیشن دیگری را امتحان کن." else "❌ Handshake and traffic arrived but HTTPS through the tunnel failed; tunnel closed. Try another location."
+        HandshakeVerdict.STALE_HANDSHAKE, HandshakeVerdict.DROPPED -> if (fa) "❌ اتصال وسط کار افتاد؛ تونل را بستم. دوباره تلاش کن یا پورت/لوکیشن را عوض کن." else "❌ The connection dropped; tunnel closed. Retry or change port/location."
+        HandshakeVerdict.CONNECTED -> vpnConnected
+    }
     val protocolResults get() = if (fa) "نتیجه پروتکل‌ها و پورت‌ها" else "Protocol & port results"
     fun scoreBadge(s: Int) = if (fa) "امتیاز ${num(s)}" else "Score ${num(s)}"
     val noReply get() = if (fa) "بدون پاسخ" else "No reply"
@@ -263,7 +291,9 @@ class Strings(val fa: Boolean) {
             else "Invalid config: the Peer section is incomplete ($raw). Import the official file unedited."
         raw.contains("No config") -> if (fa) "هنوز کانفیگی ذخیره نشده؛ اول کانفیگ رسمی را وارد کن. حساب رایگان Windscribe کانفیگ نمی‌سازد."
             else "No config saved yet; import the official config first. Free Windscribe accounts cannot generate configs."
-        else -> if (fa) "اتصال نشد: $raw" else "Connection failed: $raw"
+        raw.contains("permission", true) || raw.contains("not authorized", true) -> vpnPermissionDenied
+        raw.isBlank() -> if (fa) "اتصال نشد و علت مشخصی برنگشت؛ VPN دیگری روشن نباشد، اینترنت را بررسی کن و دوباره تلاش کن. اگر باز نشد، روش OpenVPN TCP را امتحان کن." else "Connection failed with no clear reason; make sure no other VPN is on, check the connection and retry, or try OpenVPN TCP."
+        else -> if (fa) "اتصال نشد: $raw — قدم بعدی: پورت ۴۴۳/۸۰/۵۳، لوکیشن دیگر، یا روش OpenVPN TCP." else "Connection failed: $raw — next step: port 443/80/53, another location, or OpenVPN TCP."
     }
 
     fun vpnHighPortWarning(port: Int) = if (fa) "⚠️ پورت کانفیگ ${num(port)} است؛ پورت‌های بالای UDP (مثل ۶۵۱۴۲) روی شبکه‌های محدود معمولاً بسته‌اند. از سایت رسمی اول برای «Dubai - Khalifa»، نشد «Istanbul - Lygos»، بعد اروپا کانفیگ با پورت ۴۴۳ بساز، نشد ۸۰، بعد ۵۳ و بعد ۱۲۳."

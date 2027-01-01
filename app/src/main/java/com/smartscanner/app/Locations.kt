@@ -21,6 +21,8 @@ data class ServerLocation(
     val cityFa: String,
     val flag: String,
     val probeHost: String,
+    /** Second independent endpoint; one host alone never decides. */
+    val probeHost2: String = "",
     /** Rough distance prior from Iran: 0 = near, 3 = far. Small weight only. */
     val distanceTier: Int,
     val noteFa: String,
@@ -31,6 +33,8 @@ data class ServerLocation(
     val code: String = ""
 )
 
+enum class EvidenceGrade { STRONG, MEDIUM, WEAK, UNKNOWN }
+
 data class LocationResult(
     val location: ServerLocation,
     val reachable: Boolean,
@@ -39,28 +43,36 @@ data class LocationResult(
     val likelihood: Int,
     /** Successful verified handshakes out of [probeAttempts]. */
     val probeSuccesses: Int = if (reachable) 1 else 0,
-    val probeAttempts: Int = 1
+    val probeAttempts: Int = 1,
+    val hostsOk: Int = 0
 ) {
+    /** Evidence grade from real successes only; never a fake percentage. */
+    val grade: EvidenceGrade get() = when {
+        probeSuccesses >= 3 && hostsOk >= 2 -> EvidenceGrade.STRONG
+        probeSuccesses >= 2 -> EvidenceGrade.MEDIUM
+        probeSuccesses == 1 -> EvidenceGrade.WEAK
+        else -> EvidenceGrade.UNKNOWN
+    }
     val badgeFa: String get() = LocationRanking.badge(likelihood)
     val badgeEn: String get() = LocationRanking.badgeEn(likelihood)
 }
 
 object Locations {
     val all: List<ServerLocation> = listOf(
-        ServerLocation("ترکیه", "استانبول", "🇹🇷", "tr.archive.ubuntu.com", 0, "نزدیک‌ترین لوکیشن؛ معمولاً کمترین تأخیر از ایران", "Türkiye", "Istanbul", "Nearest location; usually lowest latency from Iran", "TR"),
-        ServerLocation("امارات", "دبی", "🇦🇪", "ae.archive.ubuntu.com", 0, "نزدیک و سریع، ولی گاهی شلوغ", "UAE", "Dubai", "Near and fast, but sometimes crowded", "AE"),
-        ServerLocation("هلند", "آمستردام", "🇳🇱", "nl.archive.ubuntu.com", 1, "یکی از پایدارترین لوکیشن‌های اروپایی", "Netherlands", "Amsterdam", "One of the most stable European locations", "NL"),
-        ServerLocation("آلمان", "فرانکفورت", "🇩🇪", "de.archive.ubuntu.com", 1, "سرورهای زیاد و مسیرهای متنوع", "Germany", "Frankfurt", "Many servers and diverse routes", "DE"),
-        ServerLocation("فرانسه", "پاریس", "🇫🇷", "fr.archive.ubuntu.com", 1, "مسیر اروپایی خوب", "France", "Paris", "Good European route", "FR"),
-        ServerLocation("سوئیس", "زوریخ", "🇨🇭", "ch.archive.ubuntu.com", 1, "پایدار، گاهی کندتر", "Switzerland", "Zurich", "Stable, sometimes slower", "CH"),
-        ServerLocation("اتریش", "وین", "🇦🇹", "at.archive.ubuntu.com", 1, "اروپای مرکزی، تأخیر مناسب", "Austria", "Vienna", "Central Europe, decent latency", "AT"),
-        ServerLocation("لهستان", "ورشو", "🇵🇱", "pl.archive.ubuntu.com", 1, "گاهی از مسیرهای دیگر رد می‌شود", "Poland", "Warsaw", "Sometimes passes where others do not", "PL"),
-        ServerLocation("سوئد", "استکهلم", "🇸🇪", "se.archive.ubuntu.com", 2, "شمال اروپا، تأخیر بیشتر", "Sweden", "Stockholm", "Northern Europe, higher latency", "SE"),
-        ServerLocation("انگلستان", "لندن", "🇬🇧", "gb.archive.ubuntu.com", 2, "مسیر خوب ولی دورتر", "United Kingdom", "London", "Good route but farther", "GB"),
-        ServerLocation("کانادا", "تورنتو", "🇨🇦", "ca.archive.ubuntu.com", 3, "دور؛ فقط وقتی اروپا جواب نداد", "Canada", "Toronto", "Far; only if Europe fails", "CA"),
-        ServerLocation("آمریکا شرق", "نیویورک", "🇺🇸", "us.archive.ubuntu.com", 3, "دور و پرتأخیر از ایران", "USA East", "New York", "Far and high-latency from Iran", "US"),
-        ServerLocation("سنگاپور", "سنگاپور", "🇸🇬", "sg.archive.ubuntu.com", 2, "آسیا؛ گاهی مسیر جایگزین خوبی است", "Singapore", "Singapore", "Asia; sometimes a good alternative route", "SG"),
-        ServerLocation("ژاپن", "توکیو", "🇯🇵", "jp.archive.ubuntu.com", 3, "دور؛ گزینه آخر", "Japan", "Tokyo", "Far; last resort", "JP")
+        ServerLocation("ترکیه", "استانبول", "🇹🇷", "tr.archive.ubuntu.com", "ftp.tr.debian.org", 0, "نزدیک‌ترین لوکیشن؛ معمولاً کمترین تأخیر از ایران", "Türkiye", "Istanbul", "Nearest location; usually lowest latency from Iran", "TR"),
+        ServerLocation("امارات", "دبی", "🇦🇪", "ae.archive.ubuntu.com", "ftp.ae.debian.org", 0, "نزدیک و سریع، ولی گاهی شلوغ", "UAE", "Dubai", "Near and fast, but sometimes crowded", "AE"),
+        ServerLocation("هلند", "آمستردام", "🇳🇱", "nl.archive.ubuntu.com", "ftp.nl.debian.org", 1, "یکی از پایدارترین لوکیشن‌های اروپایی", "Netherlands", "Amsterdam", "One of the most stable European locations", "NL"),
+        ServerLocation("آلمان", "فرانکفورت", "🇩🇪", "de.archive.ubuntu.com", "ftp.de.debian.org", 1, "سرورهای زیاد و مسیرهای متنوع", "Germany", "Frankfurt", "Many servers and diverse routes", "DE"),
+        ServerLocation("فرانسه", "پاریس", "🇫🇷", "fr.archive.ubuntu.com", "ftp.fr.debian.org", 1, "مسیر اروپایی خوب", "France", "Paris", "Good European route", "FR"),
+        ServerLocation("سوئیس", "زوریخ", "🇨🇭", "ch.archive.ubuntu.com", "ftp.ch.debian.org", 1, "پایدار، گاهی کندتر", "Switzerland", "Zurich", "Stable, sometimes slower", "CH"),
+        ServerLocation("اتریش", "وین", "🇦🇹", "at.archive.ubuntu.com", "ftp.at.debian.org", 1, "اروپای مرکزی، تأخیر مناسب", "Austria", "Vienna", "Central Europe, decent latency", "AT"),
+        ServerLocation("لهستان", "ورشو", "🇵🇱", "pl.archive.ubuntu.com", "ftp.pl.debian.org", 1, "گاهی از مسیرهای دیگر رد می‌شود", "Poland", "Warsaw", "Sometimes passes where others do not", "PL"),
+        ServerLocation("سوئد", "استکهلم", "🇸🇪", "se.archive.ubuntu.com", "ftp.se.debian.org", 2, "شمال اروپا، تأخیر بیشتر", "Sweden", "Stockholm", "Northern Europe, higher latency", "SE"),
+        ServerLocation("انگلستان", "لندن", "🇬🇧", "gb.archive.ubuntu.com", "ftp.uk.debian.org", 2, "مسیر خوب ولی دورتر", "United Kingdom", "London", "Good route but farther", "GB"),
+        ServerLocation("کانادا", "تورنتو", "🇨🇦", "ca.archive.ubuntu.com", "ftp.ca.debian.org", 3, "دور؛ فقط وقتی اروپا جواب نداد", "Canada", "Toronto", "Far; only if Europe fails", "CA"),
+        ServerLocation("آمریکا شرق", "نیویورک", "🇺🇸", "us.archive.ubuntu.com", "ftp.us.debian.org", 3, "دور و پرتأخیر از ایران", "USA East", "New York", "Far and high-latency from Iran", "US"),
+        ServerLocation("سنگاپور", "سنگاپور", "🇸🇬", "sg.archive.ubuntu.com", "ftp.sg.debian.org", 2, "آسیا؛ گاهی مسیر جایگزین خوبی است", "Singapore", "Singapore", "Asia; sometimes a good alternative route", "SG"),
+        ServerLocation("ژاپن", "توکیو", "🇯🇵", "jp.archive.ubuntu.com", "ftp.jp.debian.org", 3, "دور؛ گزینه آخر", "Japan", "Tokyo", "Far; last resort", "JP")
     )
 }
 
@@ -124,27 +136,30 @@ object LocationRanking {
 
     fun rank(results: List<LocationResult>): List<LocationResult> =
         results.sortedWith(
-            compareByDescending<LocationResult> { it.likelihood }
+            compareByDescending<LocationResult> { it.probeSuccesses }
+                .thenByDescending { it.hostsOk }
                 .thenBy { it.latencyMs ?: Long.MAX_VALUE }
         )
 }
 
 object LocationProbe {
     private const val TIMEOUT_MS = 3000
-    const val ATTEMPTS = 3
+    const val ATTEMPTS = 4
 
     /**
-     * Three full TLS handshakes to port 443 with SNI + hostname verification
-     * (endpoint identification "HTTPS"). DNS is resolved once, untimed, so
-     * resolver speed does not distort latency. The median successful
-     * handshake is used, and the success count feeds the likelihood, so one
-     * lucky reply out of three no longer wins.
+     * Two independent endpoints per location, two verified TLS handshakes
+     * each (SNI + hostname verification). A location counts as reachable
+     * only with at least two real successes; one lucky reply is WEAK and
+     * is never recommended. DNS is resolved untimed per host.
      */
     fun run(location: ServerLocation, bestConfirmedProtocolScore: Int): LocationResult {
         val times = mutableListOf<Long>()
-        val ip = runCatching { java.net.InetAddress.getByName(location.probeHost) }.getOrNull()
-        if (ip != null) {
-            repeat(ATTEMPTS) {
+        var hostsOk = 0
+        val hosts = listOf(location.probeHost, location.probeHost2).filter { it.isNotEmpty() }
+        for (host in hosts) {
+            val ip = runCatching { java.net.InetAddress.getByName(host) }.getOrNull() ?: continue
+            var hostOk = false
+            repeat(2) {
                 val start = System.nanoTime()
                 runCatching {
                     val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
@@ -152,27 +167,29 @@ object LocationProbe {
                         s.connect(InetSocketAddress(ip, 443), TIMEOUT_MS)
                         s.soTimeout = TIMEOUT_MS
                         s.sslParameters = s.sslParameters.apply {
-                            serverNames = listOf(SNIHostName(location.probeHost))
+                            serverNames = listOf(SNIHostName(host))
                             endpointIdentificationAlgorithm = "HTTPS"
                         }
                         s.startHandshake()
                     }
                     times.add((System.nanoTime() - start) / 1_000_000)
+                    hostOk = true
                 }
             }
+            if (hostOk) hostsOk++
         }
-        val median = if (times.isEmpty()) null
-            else times.sorted()[times.size / 2]
-        val reachable = median != null
+        val median = if (times.isEmpty()) null else times.sorted()[times.size / 2]
+        val reachable = times.size >= 2
         return LocationResult(
             location = location,
             reachable = reachable,
             latencyMs = median,
-            likelihood = LocationRanking.likelihood(
-                reachable, median, location.distanceTier,
-                bestConfirmedProtocolScore, times.size, ATTEMPTS),
+            likelihood = if (reachable) LocationRanking.likelihood(
+                true, median, location.distanceTier,
+                bestConfirmedProtocolScore, times.size, ATTEMPTS) else 0,
             probeSuccesses = times.size,
-            probeAttempts = ATTEMPTS
+            probeAttempts = ATTEMPTS,
+            hostsOk = hostsOk
         )
     }
 }

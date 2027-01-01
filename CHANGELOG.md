@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.3.0
+- Scanner root-cause fix: base-internet check first (no location suggested when DNS/HTTPS is down), VPN-on warning (results through a VPN are invalid for the real network), each location probed via two independent endpoints with four verified TLS handshakes and reachable only with at least two real successes, ranking by evidence then latency (distance never wins), no fake percentages — evidence grade + success count + latency instead, adaptive history no longer inflates scores, TCP port probes go to a host that actually listens on those ports, scan futures time out instead of hanging, and a clear scan summary (confirmed/failed/inconclusive)
+- VPN root-cause fix: explicit messages for no config, denied VPN permission, OpenVPN method, and each tunnel verdict (no handshake / no traffic / HTTPS failed / dropped) with the next step, instead of silent failures
+- Same signing key, updates over v3.2.0
+
 ## 3.2.0
 - Connection method selector in the VPN tab: AmneziaWG (new default), WireGuard, OpenVPN TCP
 - AmneziaWG real connection inside the app via the Apache-2.0 embeddable tunnel library (com.zaneschepke:amneziawg-android 1.4.0): same official WireGuard config the user generated, plus client-side junk packets (Jc=8, Jmin=40, Jmax=300) before the handshake to blur the connection start. S1-S4/H1-H4 are never invented (they must match the server; Windscribe's config servers are plain WireGuard) and are preserved if the user's own config carries them. Verified connect (handshake + download + HTTPS), split tunnelling, encrypted config storage — same as WireGuard

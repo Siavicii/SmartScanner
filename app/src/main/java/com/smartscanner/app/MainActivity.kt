@@ -562,8 +562,17 @@ class MainActivity : Activity() {
                 progressLabel.text = "$label — ${s.progress(d, total)}"
             }
         }
+        val vpnActive = networkType() == s.netVpn
         executor.execute {
           try {
+            if (!BaseCheck.online()) {
+                runOnUiThread {
+                    updateDotMatrix(); progressBar.visibility = View.GONE
+                    progressLabel.text = s.scanBaseDown
+                    scanButton.isEnabled = true; scanButton.text = s.scanAgain
+                }
+                return@execute
+            }
             val now = System.currentTimeMillis()
             val history = loadHistory()
             val comboFutures = Combos.all.map { c ->
@@ -571,18 +580,9 @@ class MainActivity : Activity() {
             }
             val infoFuture = probePool.submit<NetInfo?> { NetCheck.netInfo() }
             val speedFuture = probePool.submit<Double?> { NetCheck.speedMbps() }
-            val rawResults = comboFutures.map { it.get() }
+            val rawResults = comboFutures.map { runCatching { it.get(25, java.util.concurrent.TimeUnit.SECONDS) }.getOrElse { c -> ScanResult(Combos.all[comboFutures.indexOf(it)], false, null, "مهلت اسکن تمام شد", 0, "Scan timed out", Evidence.FAILED) } }
             val reasons = mutableMapOf<String, Adjusted>()
-            val results = Ranking.rank(rawResults.map { r ->
-                if (r.evidence != Evidence.CONFIRMED) {
-                    reasons["combo:${r.combo.id}"] = Adjusted(r.score, Reason.FRESH_ONLY, 0)
-                    r
-                } else {
-                    val adj = AdaptiveEngine.adjust(r.score, history["combo:${r.combo.id}"], now)
-                    reasons["combo:${r.combo.id}"] = adj
-                    r.copy(score = adj.score)
-                }
-            })
+            val results = Ranking.rank(rawResults)
             val bestScore = results.filter { it.evidence == Evidence.CONFIRMED }
                 .maxOfOrNull { it.score } ?: 0
             val locFutures = Locations.all.map { loc ->
@@ -590,12 +590,8 @@ class MainActivity : Activity() {
                     LocationProbe.run(loc, bestScore).also { tick(s.checkingLocation(countryName(loc))) }
                 }
             }
-            val rawLocations = locFutures.map { it.get() }
-            lastLocations = LocationRanking.rank(rawLocations.map { r ->
-                val adj = AdaptiveEngine.adjust(r.likelihood, history["loc:${r.location.probeHost}"], now)
-                reasons["loc:${r.location.probeHost}"] = adj
-                r.copy(likelihood = if (r.reachable) adj.score else 0)
-            })
+            val rawLocations = locFutures.mapIndexed { i, fut -> runCatching { fut.get(30, java.util.concurrent.TimeUnit.SECONDS) }.getOrElse { LocationResult(Locations.all[i], false, null, 0, 0, LocationProbe.ATTEMPTS, 0) } }
+            lastLocations = LocationRanking.rank(rawLocations)
             lastResults = results
             lastRecommendation = RecommendationEngine.recommend(results, lastLocations, acState)
             lastBest = results.firstOrNull {
@@ -644,6 +640,17 @@ class MainActivity : Activity() {
     }
 
     private fun renderResultsInto(parent: LinearLayout) {
+        if (networkType() == s.netVpn) parent.addView(body(s.scanVpnWarning, UiTokens.BODY_S).apply { setTextColor(warn) })
+        if (lastResults.isNotEmpty()) {
+            val sum = card()
+            sum.addView(body(s.scanSummaryTitle, UiTokens.BODY, onSurface))
+            sum.addView(body(s.scanSummary(
+                lastResults.count { it.evidence == Evidence.CONFIRMED },
+                lastResults.count { it.evidence == Evidence.FAILED },
+                lastResults.count { it.evidence == Evidence.INCONCLUSIVE },
+                lastLocations.count { it.reachable }, lastLocations.size), UiTokens.BODY_S))
+            parent.addView(sum)
+        }
         val rec = lastRecommendation
         if (rec != null) {
             parent.addView(heading(s.bestCombo))
@@ -667,7 +674,7 @@ class MainActivity : Activity() {
                     }),
                 spacer(),
                 rec.location?.let {
-                    body("${s.num(it.likelihood)}${if (s.fa) "٪" else "%"} • " +
+                    body("${s.gradeText(it.grade)} • ${s.probeCount(it.probeSuccesses, it.probeAttempts)} • " +
                         (it.latencyMs?.let { ms -> s.latency(ms) } ?: ""), UiTokens.BODY_S)
                 } ?: body("", UiTokens.BODY_S)
             ))
@@ -725,7 +732,7 @@ class MainActivity : Activity() {
                 UiTokens.TITLE_S, onSurface, bold = true).apply {
                 layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
             },
-            badge("${if (s.fa) r.badgeFa else r.badgeEn} ${s.num(r.likelihood)}${if (s.fa) "٪" else "%"}",
+            badge("${s.gradeText(r.grade)} • ${s.probeCount(r.probeSuccesses, r.probeAttempts)}",
                 likelihoodColor(r.likelihood))
         ))
         c.addView(scoreBar(r.likelihood, likelihoodColor(r.likelihood)))
@@ -1087,9 +1094,9 @@ class MainActivity : Activity() {
             return
         }
         if (vpnManager.method == VpnMethod.OPENVPN_TCP) {
-            vpnStatusText?.text = s.ovpnIntro; return
+            vpnStatusText?.text = s.vpnOvpnUseCard; return
         }
-        if (!vpnManager.hasConfig()) { showVpn(); return }
+        if (!vpnManager.hasConfig()) { vpnStatusText?.text = s.vpnNoConfigMsg; return }
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             runCatching { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7) }
         }
@@ -1112,7 +1119,7 @@ class MainActivity : Activity() {
                 when {
                     outcome?.verdict == HandshakeVerdict.CONNECTED -> showVpn()
                     outcome != null -> {
-                        vpnStatusText?.text = s.vpnNoHandshake
+                        vpnStatusText?.text = s.vpnVerdictText(outcome.verdict)
                         vpnConnectButton?.isEnabled = true
                         showVpnFallbacks()
                     }
@@ -1148,7 +1155,7 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         when (requestCode) {
-            REQ_VPN_PERMISSION -> if (resultCode == RESULT_OK) doConnect()
+            REQ_VPN_PERMISSION -> if (resultCode == RESULT_OK) doConnect() else { vpnStatusText?.text = s.vpnPermissionDenied; vpnConnectButton?.isEnabled = true }
             REQ_PICK_CONFIG -> {
                 val uri = data?.data ?: return
                 executor.execute {
