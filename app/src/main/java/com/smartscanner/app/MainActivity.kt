@@ -2,6 +2,9 @@ package com.smartscanner.app
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
@@ -677,6 +680,111 @@ class MainActivity : Activity() {
         }
         content.addView(gap(UiTokens.GAP_S))
         content.addView(body(s.guideNote, UiTokens.BODY_S))
+
+        // Extension path: official Windscribe browser extension / Stealth 443
+        content.addView(heading(s.extTitle))
+        val extCard = card(limeContainer)
+        extCard.addView(body(s.extWhy, UiTokens.BODY, onSurface))
+        s.extSteps.forEachIndexed { i, step -> extCard.addView(stepRow(i + 1, step)) }
+        extCard.addView(gap(UiTokens.GAP_S))
+        extCard.addView(actionButton(s.extButton, primary = true) {
+            runCatching {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://windscribe.com/download")))
+            }
+        })
+        extCard.addView(gap(4))
+        extCard.addView(body(s.extNote, UiTokens.BODY_S))
+        content.addView(extCard)
+
+        // Kill switch guide + official VPN settings intent
+        content.addView(heading(s.killTitle))
+        val killCard = card()
+        s.killSteps.forEachIndexed { i, step -> killCard.addView(stepRow(i + 1, step)) }
+        killCard.addView(gap(UiTokens.GAP_S))
+        killCard.addView(actionButton(s.killButton, primary = false) {
+            runCatching { startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
+                .onFailure {
+                    runCatching { startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+                }
+        })
+        killCard.addView(gap(4))
+        killCard.addView(body(s.killNote, UiTokens.BODY_S))
+        content.addView(killCard)
+
+        // Leak test (user-tap only)
+        content.addView(heading(s.leakTitle))
+        val leakCard = card()
+        leakCard.addView(body(s.leakIntro, UiTokens.BODY, onSurface))
+        leakCard.addView(gap(UiTokens.GAP_S))
+        val leakResult = body("", UiTokens.BODY, onSurface)
+        val leakBtn = actionButton(s.leakButton, primary = true) { }
+        leakBtn.setOnClickListener { runLeakTest(leakBtn, leakResult) }
+        leakCard.addView(leakBtn)
+        leakCard.addView(gap(4))
+        leakCard.addView(leakResult)
+        content.addView(leakCard)
+    }
+
+    private fun stepRow(index: Int, step: String): View {
+        val number = text(s.num(index), UiTokens.BODY, Color.BLACK, bold = true, singleLine = true).apply {
+            background = shape(lime, 14)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(28), dp(28))
+            contentDescription = s.num(index)
+        }
+        val stepText = body(step, UiTokens.BODY, onSurface).apply {
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            setPadding(dp(UiTokens.GAP), 0, dp(UiTokens.GAP), 0)
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+                .apply { setMargins(0, dp(UiTokens.GAP_S / 2), 0, dp(UiTokens.GAP_S / 2)) }
+            addView(number); addView(stepText)
+        }
+    }
+
+    private fun actionButton(label: String, primary: Boolean, onClick: () -> Unit) = Button(this).apply {
+        text = label; textSize = UiTokens.BODY; typeface = fontBold; isAllCaps = false
+        setTextColor(if (primary) Color.BLACK else lime)
+        background = ripple(if (primary) Color.WHITE else surfaceHi, 28, if (primary) null else outline)
+        minHeight = dp(UiTokens.TOUCH)
+        setPadding(dp(16), dp(10), dp(16), dp(10))
+        layoutParams = LinearLayout.LayoutParams(-1, -2)
+        setOnClickListener { onClick() }
+    }
+
+    private fun runLeakTest(button: Button, result: TextView) {
+        button.isEnabled = false
+        button.text = s.leakRunning
+        result.text = ""
+        executor.execute {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            val vpnActive = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+            val dnsServers = runCatching {
+                cm.getLinkProperties(cm.activeNetwork)?.dnsServers
+                    ?.map { it.hostAddress ?: it.toString() } ?: emptyList()
+            }.getOrDefault(emptyList())
+            val info = NetCheck.netInfo()
+            val resolves = LeakCheck.dnsResolves()
+            val verdict = LeakCheck.evaluate(vpnActive, info?.country ?: "", dnsServers)
+            runOnUiThread {
+                button.isEnabled = true
+                button.text = s.leakButton
+                result.text = buildString {
+                    if (info != null) append(s.leakIp(info.ip, info.country, info.isp)).append("\n")
+                    append(s.leakDns(dnsServers.joinToString(", "), resolves)).append("\n")
+                    append(s.leakVerdict(verdict))
+                }
+                result.setTextColor(when (verdict) {
+                    LeakVerdict.OK -> lime
+                    LeakVerdict.WARNING -> warn
+                    else -> onSurface
+                })
+            }
+        }
     }
 
     private fun showPrivacy() {

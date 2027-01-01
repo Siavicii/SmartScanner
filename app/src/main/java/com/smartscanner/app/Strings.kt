@@ -63,8 +63,8 @@ class Strings(val fa: Boolean) {
     val bestComboHint get() = if (fa) "همین لوکیشن، پروتکل و پورت را طبق تب «راهنما» در Windscribe تنظیم کن. اگر وصل نشد، گزینه بعدی لیست را امتحان کن."
         else "Set this location, protocol and port in Windscribe as shown in the Guide tab. If it fails, try the next option in the list."
     val locationsByLikelihood get() = if (fa) "لوکیشن‌ها بر اساس احتمال اتصال" else "Locations by connection likelihood"
-    val locationsNote get() = if (fa) "تخمین بر اساس تست مسیر شبکه تو + نتیجه پروتکل + سابقه اسکن‌های قبلی روی گوشی؛ تضمین اتصال نیست و سرور واقعی Windscribe مستقیم تست نمی‌شود."
-        else "Estimated from your network path tests + protocol results + past scans on this phone; not a guarantee, and real Windscribe servers are not tested directly."
+    val locationsNote get() = if (fa) "تخمین بر اساس دست‌دادن واقعی TLS با تأیید نام میزبان تا مقصد نماینده هر کشور + نتیجه پروتکل + سابقه اسکن‌های قبلی روی گوشی؛ تضمین اتصال نیست و سرور واقعی Windscribe مستقیم تست نمی‌شود."
+        else "Estimated from real TLS handshakes with hostname verification to a representative endpoint per country + protocol results + past scans on this phone; not a guarantee, and real Windscribe servers are not tested directly."
     val protocolResults get() = if (fa) "نتیجه پروتکل‌ها و پورت‌ها" else "Protocol & port results"
     fun scoreBadge(s: Int) = if (fa) "امتیاز ${num(s)}" else "Score ${num(s)}"
     val noReply get() = if (fa) "بدون پاسخ" else "No reply"
@@ -99,15 +99,71 @@ class Strings(val fa: Boolean) {
         "فقط دو دسترسی: اینترنت و وضعیت شبکه. بدون مخاطب، فایل، موقعیت، میکروفون یا دوربین.",
         "یادگیری هوشمند کاملاً روی گوشی است: سابقه اسکن‌ها فقط در حافظه خود برنامه ذخیره می‌شود، هیچ‌جا ارسال نمی‌شود و هر وقت بخواهی از تب اسکن پاکش می‌کنی. پشتیبان‌گیری ابری هم خاموش است.",
         "بدون ردیاب، تبلیغ یا آنالیتیکس؛ هیچ اطلاعاتی جمع‌آوری یا آپلود نمی‌شود.",
-        "فقط با زدن «شروع اسکن» به مقصدهای عمومی وصل می‌شود: Cloudflare (مسیر و سرعت)، ipapi.co/ipinfo.io (آی‌پی و ارائه‌دهنده) و میرورهای عمومی اوبونتو در کشورها (تخمین لوکیشن). این سرویس‌ها مثل هر وب‌سایتی آی‌پی تو را می‌بینند.",
+        "فقط با زدن «شروع اسکن» یا «تست نشت» به مقصدهای عمومی وصل می‌شود: Cloudflare (مسیر و سرعت)، ipapi.co/ipinfo.io (آی‌پی و ارائه‌دهنده) و میرورهای عمومی اوبونتو در کشورها (تخمین لوکیشن). این سرویس‌ها مثل هر وب‌سایتی آی‌پی تو را می‌بینند.",
         "همه اتصال‌های وب HTTPS هستند و ترافیک رمزنگاری‌نشده بسته است.",
         "برنامه مستقل است و وابستگی رسمی به Windscribe ندارد."
     ) else listOf(
         "Only two permissions: Internet and network state. No contacts, files, location, microphone or camera.",
         "Smart learning is fully on-device: scan history is stored only inside the app, never sent anywhere, and you can clear it anytime from the Scan tab. Cloud backup is off too.",
         "No trackers, ads or analytics; nothing is collected or uploaded.",
-        "Only when you tap “Start smart scan” does it contact public endpoints: Cloudflare (path & speed), ipapi.co/ipinfo.io (IP & ISP) and public Ubuntu mirrors per country (location estimate). Like any website, they see your IP.",
+        "Only when you tap “Start smart scan” or “Leak test” does it contact public endpoints: Cloudflare (path & speed), ipapi.co/ipinfo.io (IP & ISP) and public Ubuntu mirrors per country (location estimate). Like any website, they see your IP.",
         "All web connections are HTTPS; cleartext traffic is disabled.",
         "Independent app, not affiliated with Windscribe."
     )
+
+    // ---- Extension path (official Windscribe browser extension / Stealth 443) ----
+    val extTitle get() = if (fa) "🌐 اتصال آسان از مسیر اکستنشن" else "🌐 Easy connect via the extension path"
+    val extWhy get() = if (fa) "افزونه رسمی Windscribe در مرورگر، ترافیک را مثل یک اتصال HTTPS معمولی روی پورت ۴۴۳ می‌فرستد. برای همین وقتی WireGuard و IKEv2 روی شبکه‌ات بسته‌اند، مسیر اکستنشن و حالت‌های Stealth/WStunnel روی ۴۴۳ در برنامه رسمی معمولاً هنوز کار می‌کنند. اتصال از خود افزونه/برنامه رسمی Windscribe انجام می‌شود؛ این برنامه لاگین نمی‌کند و خودش VPN وصل نمی‌کند."
+        else "The official Windscribe browser extension sends traffic like a normal HTTPS connection on port 443. That is why, when WireGuard and IKEv2 are blocked on your network, the extension path and the official app's Stealth/WStunnel modes on 443 usually still work. Connecting happens in the official Windscribe extension/app itself; this app never logs in and does not connect a VPN."
+    val extSteps: List<String> get() = if (fa) listOf(
+        "در کامپیوتر، افزونه رسمی Windscribe را از صفحه دانلود رسمی برای Chrome، Edge یا Firefox نصب کن.",
+        "داخل خود افزونه با حساب Windscribe خودت وارد شو و لوکیشنی را که اسکن پیشنهاد داده انتخاب کن.",
+        "دکمه اتصال افزونه را بزن؛ فقط ترافیک همان مرورگر از این مسیر می‌رود.",
+        "در گوشی: در برنامه رسمی Windscribe پروتکل را Stealth یا WStunnel و پورت را ۴۴۳ بگذار و وصل شو؛ این همان مسیر HTTPS است و کل گوشی را پوشش می‌دهد."
+    ) else listOf(
+        "On a computer, install the official Windscribe extension for Chrome, Edge or Firefox from the official download page.",
+        "Sign in inside the extension itself with your own Windscribe account and pick the location the scan suggested.",
+        "Tap the extension's connect button; only that browser's traffic uses this path.",
+        "On the phone: in the official Windscribe app set the protocol to Stealth or WStunnel on port 443 and connect; that is the same HTTPS path and covers the whole phone."
+    )
+    val extButton get() = if (fa) "باز کردن صفحه رسمی دانلود Windscribe" else "Open official Windscribe download page"
+    val extNote get() = if (fa) "نکته: افزونه فقط مرورگر را پوشش می‌دهد، نه بقیه برنامه‌ها را. برای کل گوشی از برنامه رسمی با Stealth/WStunnel روی ۴۴۳ استفاده کن."
+        else "Note: the extension covers the browser only, not other apps. For the whole phone use the official app with Stealth/WStunnel on 443."
+
+    // ---- Kill switch guide ----
+    val killTitle get() = if (fa) "🛡 جلوگیری از نشت هنگام قطع VPN (Kill Switch)" else "🛡 Stop leaks if the VPN drops (kill switch)"
+    val killSteps: List<String> get() = if (fa) listOf(
+        "تنظیمات VPN گوشی را با دکمه پایین باز کن.",
+        "کنار Windscribe روی چرخ‌دنده بزن.",
+        "«Always-on VPN» را روشن کن تا VPN همیشه وصل بماند.",
+        "«Block connections without VPN» را هم روشن کن؛ اگر VPN قطع شود، اینترنت تا وصل‌شدن دوباره بسته می‌ماند و آی‌پی واقعی‌ات لو نمی‌رود."
+    ) else listOf(
+        "Open the phone's VPN settings with the button below.",
+        "Tap the gear next to Windscribe.",
+        "Turn on “Always-on VPN” so the VPN stays connected.",
+        "Also turn on “Block connections without VPN”; if the VPN drops, traffic stays blocked until it reconnects, so your real IP never leaks."
+    )
+    val killButton get() = if (fa) "باز کردن تنظیمات VPN گوشی" else "Open phone VPN settings"
+    val killNote get() = if (fa) "اگر این دو گزینه خاکستری‌اند، اول یک بار با برنامه رسمی Windscribe وصل شو و بعد برگرد اینجا."
+        else "If those options are greyed out, connect once with the official Windscribe app first, then come back."
+
+    // ---- Leak test ----
+    val leakTitle get() = if (fa) "🔎 تست نشت بعد از اتصال" else "🔎 Leak test after connecting"
+    val leakIntro get() = if (fa) "بعد از وصل‌شدن VPN، این دکمه آی‌پی عمومی و سرورهای DNS فعلی گوشی را بررسی می‌کند و اگر نشانه نشت باشد هشدار می‌دهد. فقط با زدن دکمه اجرا می‌شود."
+        else "After connecting your VPN, this checks the phone's public IP and current DNS servers and warns if anything looks like a leak. It runs only when you tap the button."
+    val leakButton get() = if (fa) "تست نشت را اجرا کن" else "Run leak test"
+    val leakRunning get() = if (fa) "در حال بررسی…" else "Checking…"
+    fun leakIp(ip: String, country: String, isp: String) =
+        if (fa) "آی‌پی عمومی: $ip" + (if (country.isNotEmpty()) " • کشور: $country" else "") + (if (isp.isNotEmpty()) " • $isp" else "")
+        else "Public IP: $ip" + (if (country.isNotEmpty()) " • Country: $country" else "") + (if (isp.isNotEmpty()) " • $isp" else "")
+    fun leakDns(servers: String, resolves: Boolean) =
+        if (fa) "DNS فعلی گوشی: ${servers.ifEmpty { "نامشخص" }}" + if (resolves) " • پاسخ‌گویی DNS سالم است" else " • DNS پاسخ نداد"
+        else "Current phone DNS: ${servers.ifEmpty { "unknown" }}" + if (resolves) " • DNS resolution works" else " • DNS did not answer"
+    fun leakVerdict(v: LeakVerdict) = when (v) {
+        LeakVerdict.OK -> if (fa) "✅ نشانه‌ای از نشت دیده نشد؛ آی‌پی و DNS با VPN سازگارند." else "✅ No leak signs; IP and DNS look consistent with the VPN."
+        LeakVerdict.WARNING -> if (fa) "⚠️ هشدار نشت: آی‌پی هنوز ایران نشان می‌دهد یا DNS روی شبکه محلی/ارائه‌دهنده مانده است. اتصال VPN و گزینه Block connections without VPN را بررسی کن."
+            else "⚠️ Leak warning: the IP still shows Iran, or DNS stayed on your local/ISP network. Check the VPN connection and “Block connections without VPN”."
+        LeakVerdict.VPN_OFF -> if (fa) "ℹ️ الان VPN روی گوشی فعال نیست؛ اول وصل شو، بعد تست نشت بگیر." else "ℹ️ No VPN is active on the phone right now; connect first, then run the leak test."
+        LeakVerdict.UNKNOWN -> if (fa) "ℹ️ نتیجه قطعی نشد؛ اینترنت را بررسی کن و دوباره بزن." else "ℹ️ Inconclusive; check your connection and try again."
+    }
 }

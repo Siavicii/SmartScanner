@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.0
+- Location probes are now real TLS handshakes with SNI + hostname verification (endpoint identification) to each country's representative endpoint; a location only scores when the verified handshake succeeds, and handshake latency feeds the likelihood ranking. Protocol TLS probes verify the hostname too
+- New "Easy connect via the extension path" guide card: why the official Windscribe browser extension (HTTPS proxy path on 443) and Stealth/WStunnel on 443 still work when WireGuard/IKEv2 are blocked, step-by-step for Chrome/Edge/Firefox plus the official app, button to the official Windscribe download page. No login, no private API, no VPN connection inside this app
+- Kill-switch guide: Always-on VPN + Block connections without VPN, step-by-step, with a button opening the phone's official VPN settings
+- Leak test (user-tap only): public IP/country/ISP + current phone DNS servers + DNS resolution, with a clear warning if the IP still shows Iran or DNS stayed on the local/ISP network
+- 33 unit tests (7 new leak-check/guide tests); still only INTERNET + ACCESS_NETWORK_STATE, backup off, same signing key, updates over v2.1.2
+
 ## 2.1.2
 - Vazirmatn fonts (Regular/Bold) and launcher icon PNGs (all densities) are now committed to the repository, so the GitHub-built APK includes the Persian font and full icon set — identical to the locally built APK
 - Built, signature-verified and released directly on GitHub; same signing key, updates over v2.1.1

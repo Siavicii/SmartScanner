@@ -1,7 +1,9 @@
 package com.smartscanner.app
 
 import java.net.InetSocketAddress
-import java.net.Socket
+import javax.net.ssl.SNIHostName
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
 
 /**
  * Location likelihood estimation.
@@ -9,7 +11,8 @@ import java.net.Socket
  * Honest limits: this app has no Windscribe account access and cannot query
  * Windscribe's real servers. Each location is estimated by probing a public,
  * representative endpoint in/near that country (Ubuntu country archive
- * mirrors, TCP/443) and combining reachability + latency with the best
+ * mirrors) with a real TLS handshake on 443 including SNI and hostname
+ * verification, combining handshake success + latency with the best
  * protocol result from the protocol scan. It is an احتمال اتصال (likelihood
  * estimate), never a guarantee.
  */
@@ -105,14 +108,26 @@ object LocationRanking {
 object LocationProbe {
     private const val TIMEOUT_MS = 3000
 
-    /** Two TCP connects to port 443; keeps the faster one. */
+    /**
+     * Two full TLS handshakes to port 443 with SNI + hostname verification
+     * (endpoint identification "HTTPS"); keeps the faster successful one.
+     * A location counts as reachable only if the verified handshake succeeds,
+     * so a middlebox answering TCP but breaking TLS no longer scores.
+     */
     fun run(location: ServerLocation, bestProtocolScore: Int): LocationResult {
         var best: Long? = null
         repeat(2) {
             val start = System.nanoTime()
             runCatching {
-                Socket().use { s ->
+                val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
+                (factory.createSocket() as SSLSocket).use { s ->
                     s.connect(InetSocketAddress(location.probeHost, 443), TIMEOUT_MS)
+                    s.soTimeout = TIMEOUT_MS
+                    s.sslParameters = s.sslParameters.apply {
+                        serverNames = listOf(SNIHostName(location.probeHost))
+                        endpointIdentificationAlgorithm = "HTTPS"
+                    }
+                    s.startHandshake()
                 }
                 val ms = (System.nanoTime() - start) / 1_000_000
                 if (best == null || ms < best!!) best = ms

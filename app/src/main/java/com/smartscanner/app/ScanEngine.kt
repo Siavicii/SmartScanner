@@ -9,6 +9,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URL
+import javax.net.ssl.SNIHostName
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 import kotlin.math.roundToLong
@@ -102,9 +103,13 @@ object Probe {
         (factory.createSocket() as SSLSocket).use { s ->
             s.connect(InetSocketAddress(combo.host, combo.port), TIMEOUT_MS)
             s.soTimeout = TIMEOUT_MS
+            s.sslParameters = s.sslParameters.apply {
+                serverNames = listOf(SNIHostName(combo.host))
+                endpointIdentificationAlgorithm = "HTTPS"
+            }
             s.startHandshake()
         }
-        return "دست‌دادن TLS موفق بود" to "TLS handshake succeeded"
+        return "دست‌دادن TLS با تأیید نام میزبان موفق بود" to "TLS handshake with hostname verification succeeded"
     }
 
     private fun udpDns(combo: Combo): Pair<String,String> {
@@ -209,4 +214,35 @@ object NetCheck {
             conn.disconnect()
         }
     }.getOrNull()
+}
+
+enum class LeakVerdict { OK, WARNING, VPN_OFF, UNKNOWN }
+
+/**
+ * Leak self-check, run only when the user taps the button. Compares the
+ * public IP country and the system DNS servers against what a working VPN
+ * should look like. Pure logic in [evaluate] so it is unit-testable.
+ */
+object LeakCheck {
+    fun isPrivateDns(server: String): Boolean {
+        val s = server.trim().removePrefix("/").lowercase()
+        if (s.startsWith("192.168.") || s.startsWith("10.") || s == "::1" ||
+            s.startsWith("fe80:") || s.startsWith("fd") || s.startsWith("fc")) return true
+        val m = Regex("^172\\.(\\d+)\\.").find(s) ?: return false
+        return m.groupValues[1].toInt() in 16..31
+    }
+
+    fun evaluate(vpnActive: Boolean, ipCountry: String, dnsServers: List<String>): LeakVerdict {
+        if (!vpnActive) return LeakVerdict.VPN_OFF
+        if (ipCountry.isBlank() && dnsServers.isEmpty()) return LeakVerdict.UNKNOWN
+        val c = ipCountry.trim().lowercase()
+        if (c == "ir" || c == "iran" || c.contains("iran")) return LeakVerdict.WARNING
+        if (dnsServers.any { isPrivateDns(it) }) return LeakVerdict.WARNING
+        return LeakVerdict.OK
+    }
+
+    /** True if system DNS resolution answers at all. */
+    fun dnsResolves(): Boolean = runCatching {
+        InetAddress.getAllByName("example.com").isNotEmpty()
+    }.getOrDefault(false)
 }

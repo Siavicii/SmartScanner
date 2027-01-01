@@ -2,9 +2,9 @@
 
 ![Smart Scanner icon](docs/icon-512.png)
 
-**نسخه 2.1.2:** فونت‌های وزیرمتن و PNGهای آیکون به ریپو اضافه شدند تا خروجی گیت‌هاب کامل باشد؛ خروجی رسمی مستقیم از گیت‌هاب ساخته می‌شود: GitHub Actions با سکرت‌های امضا (KEYSTORE_BASE64 و…) نسخه امضاشده را می‌سازد، امضایش را بررسی و ریلیز می‌کند؛ بدون سکرت، ساخت نسخه ریلیز خطا می‌دهد و نسخه بدون امضا/دیباگ ساخته نمی‌شود. (2.1.0: رابط به سبک SmartProxy (مشکی + لایمویی)، دوزبانه فارسی/انگلیسی با سوییچ زبان، راهنمای کوتاه ۴ قدمه، آیکون جدید با الهام از SmartProxy و امتیازدهی تطبیقی روی گوشی که از اسکن‌های قبلی یاد می‌گیرد و بهترین لوکیشن/پروتکل را پیش‌بینی و دلیلش را توضیح می‌دهد؛ یادگیری فقط روی گوشی است و داده‌ای ارسال نمی‌شود.)
+**نسخه 2.2.0:** دست‌دادن واقعی TLS با تأیید نام میزبان برای رتبه‌بندی لوکیشن‌ها؛ کارت «اتصال آسان از مسیر اکستنشن» (افزونه رسمی Windscribe و Stealth/WStunnel روی ۴۴۳ وقتی WireGuard/IKEv2 بسته‌اند، با دکمه صفحه رسمی دانلود؛ بدون لاگین داخل برنامه)؛ راهنمای Kill Switch با دکمه تنظیمات VPN گوشی؛ تست نشت آی‌پی/DNS فقط با زدن دکمه. (2.1.2: فونت‌های وزیرمتن و PNGهای آیکون به ریپو اضافه شدند تا خروجی گیت‌هاب کامل باشد؛ خروجی رسمی مستقیم از گیت‌هاب ساخته می‌شود: GitHub Actions با سکرت‌های امضا (KEYSTORE_BASE64 و…) نسخه امضاشده را می‌سازد، امضایش را بررسی و ریلیز می‌کند؛ بدون سکرت، ساخت نسخه ریلیز خطا می‌دهد و نسخه بدون امضا/دیباگ ساخته نمی‌شود. (2.1.0: رابط به سبک SmartProxy (مشکی + لایمویی)، دوزبانه فارسی/انگلیسی با سوییچ زبان، راهنمای کوتاه ۴ قدمه، آیکون جدید با الهام از SmartProxy و امتیازدهی تطبیقی روی گوشی که از اسکن‌های قبلی یاد می‌گیرد و بهترین لوکیشن/پروتکل را پیش‌بینی و دلیلش را توضیح می‌دهد؛ یادگیری فقط روی گوشی است و داده‌ای ارسال نمی‌شود.)
 
-**v2.1.2:** Vazirmatn fonts and launcher icon PNGs are now in the repo so the GitHub-built APK is complete; the official APK is built directly on GitHub: GitHub Actions signs it with the repository secrets, verifies the signature and publishes the release; without the secrets the release build fails instead of producing an unsigned/debug APK. (v2.1.0: SmartProxy-style UI (black + lime), bilingual Persian/English with in-app language switch, short 4-step guide, new icon inspired by SmartProxy, and on-device adaptive scoring that learns from previous scans, predicts the best location/protocol and explains why; learning stays on the phone, nothing is uploaded.)
+**v2.2.0:** Real TLS handshakes with hostname verification for location ranking; "Easy connect via the extension path" card (official Windscribe browser extension and Stealth/WStunnel on 443 when WireGuard/IKEv2 are blocked, button to the official download page; no in-app login); kill-switch guide with a button to the phone VPN settings; IP/DNS leak test on user tap only. (v2.1.2: Vazirmatn fonts and launcher icon PNGs are now in the repo so the GitHub-built APK is complete; the official APK is built directly on GitHub: GitHub Actions signs it with the repository secrets, verifies the signature and publishes the release; without the secrets the release build fails instead of producing an unsigned/debug APK. (v2.1.0: SmartProxy-style UI (black + lime), bilingual Persian/English with in-app language switch, short 4-step guide, new icon inspired by SmartProxy, and on-device adaptive scoring that learns from previous scans, predicts the best location/protocol and explains why; learning stays on the phone, nothing is uploaded.)
 
 اپ اندروید بومی (Kotlin بومی اندروید) برای پیدا کردن بهترین پروتکل و پورت **Windscribe** روی اینترنت فعلی گوشی، همراه با راهنمای قدم‌به‌قدم تنظیم آن در برنامه Windscribe.
 
@@ -13,7 +13,9 @@ A native Android app (Kotlin بومی اندروید) that probes which Windscri
 ## امکانات / Features
 
 - اسکن پروتکل‌ها و پورت‌ها: Stealth و WStunnel روی ۴۴۳، WireGuard روی ۴۴۳/۵۳/۵۱۸۲۰، IKEv2 روی ۵۰۰/۴۵۰۰، OpenVPN روی ۴۴۳/۱۱۹۴
-- تست واقعی مسیر: اتصال TCP، دست‌دادن TLS و کوئری DNS روی UDP/۵۳، با اندازه‌گیری تأخیر و امتیازدهی
+- تست واقعی مسیر: اتصال TCP، دست‌دادن TLS با تأیید نام میزبان و کوئری DNS روی UDP/۵۳، با اندازه‌گیری تأخیر و امتیازدهی
+- مسیر اتصال اکستنشن: راهنمای افزونه رسمی Windscribe در مرورگر و Stealth/WStunnel روی ۴۴۳ برای وقتی پروتکل‌های معمول بسته‌اند
+- راهنمای Kill Switch (Always-on VPN + Block connections without VPN) و تست نشت آی‌پی/DNS بعد از اتصال
 - نمایش شبکه فعلی (وای‌فای/موبایل)، آی‌پی عمومی، ارائه‌دهنده اینترنت و سرعت دانلود تقریبی
 - راهنمای فارسی تنظیم پروتکل و پورت در Windscribe اندروید
 - دوزبانه فارسی/انگلیسی با سوییچ زبان در برنامه (پیش‌فرض فارسی، RTL/LTR درست)
@@ -21,7 +23,9 @@ A native Android app (Kotlin بومی اندروید) that probes which Windscri
 - رتبه‌بندی ۱۴ لوکیشن (ترکیه، امارات، هلند، آلمان، فرانسه، سوئیس، اتریش، لهستان، سوئد، انگلستان، کانادا، آمریکا، سنگاپور، ژاپن) با نشان و درصد احتمال اتصال؛ تخمین از تست مسیر تا مقصدهای نماینده هر کشور است، نه تست مستقیم سرور Windscribe و نه تضمین اتصال
 
 - Probes Stealth/WStunnel (443), WireGuard (443/53/51820), IKEv2 (500/4500), OpenVPN (443/1194)
-- Real path tests: TCP connect, TLS handshake, UDP/53 DNS query, with latency and scoring
+- Real path tests: TCP connect, TLS handshake with hostname verification, UDP/53 DNS query, with latency and scoring
+- Extension path guide: official Windscribe browser extension and Stealth/WStunnel on 443 for when the usual protocols are blocked
+- Kill-switch guide (Always-on VPN + Block connections without VPN) and post-connect IP/DNS leak test
 - Current network, public IP, ISP and approximate download speed
 - Step-by-step guide to apply the result in Windscribe for Android
 - Bilingual Persian/English with in-app switch (Persian default, correct RTL/LTR)
