@@ -740,6 +740,32 @@ class MainActivity : Activity() {
     private fun showVpn() {
         content.removeAllViews()
         content.addView(heading(s.vpnTitle))
+        val methodCard = card()
+        methodCard.addView(body(s.methodTitle, UiTokens.BODY, onSurface))
+        val methodRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf(VpnMethod.AMNEZIAWG to s.methodAwg,
+               VpnMethod.WIREGUARD to s.methodWg,
+               VpnMethod.OPENVPN_TCP to s.methodOvpn).forEach { (m, label) ->
+            val selected = vpnManager.method == m
+            methodRow.addView(Button(this).apply {
+                text = label; textSize = UiTokens.LABEL; typeface = fontBold; isAllCaps = false
+                setTextColor(if (selected) Color.BLACK else lime)
+                background = ripple(if (selected) lime else surfaceHi, 24, outline)
+                minHeight = dp(UiTokens.TOUCH)
+                setPadding(dp(4), dp(8), dp(4), dp(8))
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                    .apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
+                isSelected = selected
+                setOnClickListener { vpnManager.method = m; showVpn() }
+            })
+        }
+        methodCard.addView(methodRow)
+        methodCard.addView(body(when (vpnManager.method) {
+            VpnMethod.AMNEZIAWG -> s.methodAwgNote
+            VpnMethod.WIREGUARD -> s.methodWgNote
+            VpnMethod.OPENVPN_TCP -> s.ovpnIntro
+        }, UiTokens.BODY_S))
+        content.addView(methodCard)
         val statusCard = card(limeContainer)
         vpnStatusText = text(if (vpnManager.isUp) s.vpnConnected else s.vpnDisconnected,
             UiTokens.TITLE_S, onSurface, bold = true)
@@ -889,6 +915,7 @@ class MainActivity : Activity() {
         }
         importCard.addView(importMsg)
         content.addView(importCard)
+        content.addView(ovpnCard())
 
         // Split tunnelling
         content.addView(heading(s.splitTitle))
@@ -949,6 +976,90 @@ class MainActivity : Activity() {
         content.addView(splitCard)
     }
 
+
+    private fun ovpnCard(): View {
+        val c = card()
+        c.addView(body(s.ovpnTitle, UiTokens.BODY, onSurface))
+        c.addView(body(s.ovpnIntro, UiTokens.BODY_S))
+        c.addView(gap(UiTokens.GAP_S))
+        c.addView(actionButton(s.ovpnGetConfig, primary = false) {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://windscribe.com/getconfig/openvpn"))) }
+        })
+        vpnManager.ovpnInfo()?.let { c.addView(body(s.ovpnServer(it.host, it.port), UiTokens.BODY_S)) }
+        val paste = EditText(this).apply {
+            hint = s.ovpnPasteHint
+            setTextColor(onSurface); setHintTextColor(secondary)
+            typeface = fontRegular; textSize = UiTokens.BODY_S
+            background = shape(surfaceHi, UiTokens.RADIUS, outline)
+            setPadding(dp(UiTokens.CARD_PAD), dp(UiTokens.CARD_PAD), dp(UiTokens.CARD_PAD), dp(UiTokens.CARD_PAD))
+            minLines = 4; maxLines = 8
+            textDirection = View.TEXT_DIRECTION_LTR
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+        }
+        c.addView(gap(UiTokens.GAP_S)); c.addView(paste)
+        val msg = body("", UiTokens.BODY_S)
+        c.addView(gap(UiTokens.GAP_S))
+        c.addView(actionButton(s.ovpnSave, primary = true) {
+            runCatching { vpnManager.saveOvpnConfig(paste.text.toString()) }
+                .onSuccess { paste.setText(""); msg.text = s.ovpnSaved; showVpn() }
+                .onFailure { msg.text = s.ovpnInvalid }
+        })
+        if (vpnManager.hasOvpnConfig()) {
+            listOf(443, 123, 8080).forEach { port ->
+                c.addView(gap(4))
+                c.addView(actionButton(s.ovpnConnectPort(port), primary = port == 443) {
+                    ovpnProbeAndHandOff(port, msg)
+                })
+            }
+            c.addView(gap(4))
+            c.addView(actionButton(s.ovpnDelete, primary = false) {
+                vpnManager.deleteOvpnConfig(); showVpn()
+            })
+        }
+        c.addView(msg)
+        return c
+    }
+
+    private fun ovpnProbeAndHandOff(port: Int, msg: TextView) {
+        val text = vpnManager.loadOvpnConfig() ?: run { msg.text = s.ovpnInvalid; return }
+        val info = runCatching { OvpnConfig.parse(text) }.getOrElse {
+            msg.text = s.ovpnInvalid; return }
+        msg.text = s.ovpnProbing
+        executor.execute {
+            val reachable = runCatching {
+                java.net.Socket().use { sock ->
+                    sock.connect(java.net.InetSocketAddress(info.host, port), 6000)
+                    true
+                }
+            }.getOrDefault(false)
+            runOnUiThread {
+                if (!reachable) { msg.text = s.ovpnProbeFail(port); return@runOnUiThread }
+                val tcpText = runCatching { OvpnConfig.toTcp(text, port) }.getOrElse {
+                    msg.text = s.ovpnInvalid; return@runOnUiThread }
+                val file = java.io.File(cacheDir, "smartscanner.ovpn")
+                runCatching { file.writeText(tcpText) }
+                val uri = androidx.core.content.FileProvider.getUriForFile(
+                    this, packageName + ".fileprovider", file)
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/x-openvpn-profile")
+                    setPackage("de.blinkt.openvpn")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                val opened = runCatching { startActivity(intent); true }.getOrDefault(false)
+                if (opened) {
+                    msg.text = s.ovpnProbeOk(port)
+                } else {
+                    msg.text = s.ovpnNeedApp
+                    runCatching { startActivity(Intent(Intent.ACTION_VIEW,
+                        Uri.parse("market://details?id=de.blinkt.openvpn"))) }
+                        .onFailure { runCatching { startActivity(Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://f-droid.org/packages/de.blinkt.openvpn/"))) } }
+                }
+            }
+        }
+    }
+
     private fun launcherApps(): List<Pair<String, String>> {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         return runCatching {
@@ -975,6 +1086,9 @@ class MainActivity : Activity() {
                 runOnUiThread { if (tab == 1) showVpn() }
             }
             return
+        }
+        if (vpnManager.method == VpnMethod.OPENVPN_TCP) {
+            vpnStatusText?.text = s.ovpnIntro; return
         }
         if (!vpnManager.hasConfig()) { showVpn(); return }
         if (android.os.Build.VERSION.SDK_INT >= 33) {

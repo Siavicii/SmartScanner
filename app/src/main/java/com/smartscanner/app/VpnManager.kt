@@ -26,6 +26,21 @@ import javax.crypto.spec.GCMParameterSpec
  * never sent anywhere.
  */
 class VpnManager(context: Context) {
+    var method: VpnMethod
+        get() = runCatching { VpnMethod.valueOf(prefs.getString(PREF_METHOD, VpnMethod.AMNEZIAWG.name)!!) }
+            .getOrDefault(VpnMethod.AMNEZIAWG)
+        set(v) = prefs.edit().putString(PREF_METHOD, v.name).apply()
+    private val awgBackend by lazy { org.amnezia.awg.backend.GoBackend(appContext) }
+    private val awgTunnel = object : org.amnezia.awg.backend.Tunnel {
+        override fun getName(): String = "SmartScannerAWG"
+        override fun onStateChange(newState: org.amnezia.awg.backend.Tunnel.State) {
+            onStateChange?.invoke(newState == org.amnezia.awg.backend.Tunnel.State.UP)
+        }
+    }
+    val awgUp: Boolean get() = runCatching {
+        awgBackend.getState(awgTunnel) == org.amnezia.awg.backend.Tunnel.State.UP
+    }.getOrDefault(false)
+
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("smartscanner_vpn", Context.MODE_PRIVATE)
     private val backend by lazy { GoBackend(appContext) }
@@ -40,7 +55,7 @@ class VpnManager(context: Context) {
     }
 
     val isUp: Boolean
-        get() = runCatching { backend.getState(tunnel) == Tunnel.State.UP }.getOrDefault(false)
+        get() = awgUp || runCatching { backend.getState(tunnel) == Tunnel.State.UP }.getOrDefault(false)
 
     // ---------- encrypted config storage (Android Keystore) ----------
     private fun keystoreKey(): SecretKey {
@@ -130,6 +145,7 @@ class VpnManager(context: Context) {
             runCatching { java.net.InetAddress.getByName(peer.endpointHost) }
                 .getOrElse { throw IllegalStateException("endpoint-dns") }
         }
+        if (method == VpnMethod.AMNEZIAWG) return connectAwgVerified(text, timeoutMs)
         val parsed = Config.parse(ByteArrayInputStream(text.toByteArray(Charsets.UTF_8)))
         val (included, excluded) = WgConfig.splitApps(splitMode, splitApps)
         val iface = parsed.`interface`
@@ -193,6 +209,88 @@ class VpnManager(context: Context) {
         return outcome
     }
 
+    private fun connectAwgVerified(text: String, timeoutMs: Long): ConnectOutcome {
+        // Textual injection only: junk packets (client-side safe), split
+        // tunnelling lists, DNS fallback and MTU cap. S/H params in the
+        // user's own config are preserved untouched.
+        var awgText = AwgConfig.withJunkPackets(text)
+        val (included, excluded) = WgConfig.splitApps(splitMode, splitApps)
+        val extra = mutableListOf<String>()
+        if (included.isNotEmpty())
+            extra.add("IncludedApplications = " + included.joinToString(", "))
+        if (excluded.isNotEmpty())
+            extra.add("ExcludedApplications = " + excluded.joinToString(", "))
+        val info = WgConfig.parse(text)
+        if (info.dnsServers.isEmpty())
+            extra.add("DNS = " + WgConfig.effectiveDns(emptyList()).first())
+        if (extra.isNotEmpty()) {
+            val lines = awgText.lines().toMutableList()
+            val idx = lines.indexOfFirst { it.trim().equals("[Interface]", true) }
+            lines.addAll(idx + 1, extra)
+            awgText = lines.joinToString("\n")
+        }
+        awgText = awgText.replace(Regex("(?im)^\\s*MTU\\s*=.*$"), "MTU = 1280")
+        val parsed = org.amnezia.awg.config.Config.parse(
+            ByteArrayInputStream(awgText.toByteArray(Charsets.UTF_8)))
+        awgBackend.setState(awgTunnel, org.amnezia.awg.backend.Tunnel.State.UP, parsed)
+        val deadline = System.currentTimeMillis() + timeoutMs
+        var outcome = ConnectOutcome(HandshakeVerdict.NO_HANDSHAKE, 0, 0, 0)
+        while (System.currentTimeMillis() < deadline) {
+            val stats = runCatching { awgBackend.getStatistics(awgTunnel) }.getOrNull()
+            val peerKey = stats?.peers()?.firstOrNull()
+            val handshake = peerKey?.let { stats.peer(it)?.latestHandshakeEpochMillis } ?: 0L
+            val rx = stats?.totalRx() ?: 0L
+            val tx = stats?.totalTx() ?: 0L
+            val httpsOk: Boolean? = if (handshake > 0 && rx > 0 &&
+                splitMode != SplitMode.ONLY_SELECTED) {
+                runCatching {
+                    val conn = java.net.URL("https://cp.cloudflare.com/generate_204")
+                        .openConnection() as java.net.HttpURLConnection
+                    conn.connectTimeout = 4000; conn.readTimeout = 4000
+                    val code = conn.responseCode
+                    conn.disconnect()
+                    code in 200..399
+                }.getOrDefault(false)
+            } else null
+            val verdict = TunnelSuccess.evaluate(
+                handshake, System.currentTimeMillis(), rx, tx, httpsOk)
+            outcome = ConnectOutcome(verdict, handshake, rx, tx)
+            if (verdict == HandshakeVerdict.CONNECTED) return outcome
+            Thread.sleep(750)
+        }
+        runCatching { awgBackend.setState(awgTunnel,
+            org.amnezia.awg.backend.Tunnel.State.DOWN, null) }
+        return outcome
+    }
+
+    // ---------- OpenVPN (.ovpn) encrypted storage ----------
+    fun saveOvpnConfig(configText: String) {
+        OvpnConfig.parse(configText)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, keystoreKey())
+        prefs.edit()
+            .putString(PREF_OVPN_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+            .putString(PREF_OVPN, Base64.encodeToString(
+                cipher.doFinal(configText.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP))
+            .apply()
+    }
+
+    fun loadOvpnConfig(): String? {
+        val ivB64 = prefs.getString(PREF_OVPN_IV, null) ?: return null
+        val dataB64 = prefs.getString(PREF_OVPN, null) ?: return null
+        return runCatching {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, keystoreKey(),
+                GCMParameterSpec(128, Base64.decode(ivB64, Base64.NO_WRAP)))
+            String(cipher.doFinal(Base64.decode(dataB64, Base64.NO_WRAP)), Charsets.UTF_8)
+        }.getOrNull()
+    }
+
+    fun hasOvpnConfig(): Boolean = prefs.contains(PREF_OVPN)
+    fun deleteOvpnConfig() { prefs.edit().remove(PREF_OVPN_IV).remove(PREF_OVPN).apply() }
+    fun ovpnInfo(): OvpnInfo? = loadOvpnConfig()?.let {
+        runCatching { OvpnConfig.parse(it) }.getOrNull() }
+
     /** Change the saved config's endpoint port and keep it encrypted. */
     fun changeEndpointPort(newPort: Int) {
         val text = loadConfig() ?: throw IllegalStateException("No config saved")
@@ -209,21 +307,36 @@ class VpnManager(context: Context) {
 
     /** Blocking; call from a background thread. */
     fun disconnect() {
-        backend.setState(tunnel, Tunnel.State.DOWN, null)
+        runCatching { awgBackend.setState(awgTunnel,
+            org.amnezia.awg.backend.Tunnel.State.DOWN, null) }
+        runCatching { backend.setState(tunnel, Tunnel.State.DOWN, null) }
     }
 
     /** Latest handshake epoch ms, or 0 if none/unavailable. */
-    fun latestHandshakeEpochMs(): Long = runCatching {
+    fun latestHandshakeEpochMs(): Long {
+        if (awgUp) return runCatching {
+            val stats = awgBackend.getStatistics(awgTunnel)
+            val key = stats.peers().firstOrNull() ?: return@runCatching 0L
+            stats.peer(key)?.latestHandshakeEpochMillis ?: 0L
+        }.getOrDefault(0L)
+        return runCatching {
         val stats = backend.getStatistics(tunnel)
         val key = stats.peers().firstOrNull() ?: return@runCatching 0L
         stats.peer(key)?.latestHandshakeEpochMillis ?: 0L
-    }.getOrDefault(0L)
+        }.getOrDefault(0L)
+    }
 
     /** (rxBytes, txBytes) or null if unavailable. */
-    fun statistics(): Pair<Long, Long>? = runCatching {
+    fun statistics(): Pair<Long, Long>? {
+        if (awgUp) return runCatching {
+            val stats = awgBackend.getStatistics(awgTunnel)
+            stats.totalRx() to stats.totalTx()
+        }.getOrNull()
+        return runCatching {
         val stats = backend.getStatistics(tunnel)
         stats.totalRx() to stats.totalTx()
-    }.getOrNull()
+        }.getOrNull()
+    }
 
     private companion object {
         const val KEY_ALIAS = "smartscanner_wg_config"
@@ -231,5 +344,8 @@ class VpnManager(context: Context) {
         const val PREF_CONFIG = "wg_config_enc"
         const val PREF_SPLIT_MODE = "split_mode"
         const val PREF_SPLIT_APPS = "split_apps"
+        const val PREF_METHOD = "vpn_method"
+        const val PREF_OVPN_IV = "ovpn_iv"
+        const val PREF_OVPN = "ovpn_enc"
     }
 }

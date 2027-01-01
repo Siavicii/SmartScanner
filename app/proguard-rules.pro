@@ -3,3 +3,6 @@
 -keep class com.wireguard.** { *; }
 -keep interface com.wireguard.** { *; }
 -dontwarn com.wireguard.**
+-keep class org.amnezia.awg.** { *; }
+-keep interface org.amnezia.awg.** { *; }
+-dontwarn org.amnezia.awg.**
