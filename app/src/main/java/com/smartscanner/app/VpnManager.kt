@@ -37,7 +37,6 @@ class VpnManager(context: Context) {
             onStateChange?.invoke(newState == org.amnezia.awg.backend.Tunnel.State.UP)
         }
         override fun isIpv4ResolutionPreferred(): Boolean = true
-        override fun isMetered(): Boolean = false
     }
     val awgUp: Boolean get() = runCatching {
         awgBackend.getState(awgTunnel) == org.amnezia.awg.backend.Tunnel.State.UP
