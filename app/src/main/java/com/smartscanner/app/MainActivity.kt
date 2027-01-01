@@ -12,6 +12,9 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.VpnService
+import android.widget.CheckBox
+import android.widget.EditText
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -64,6 +67,9 @@ class MainActivity : Activity() {
     private var lastReasons: Map<String, Adjusted> = emptyMap()
     private var scanCount = 0
     private var dotMatrix: DotMatrixView? = null
+    private val vpnManager by lazy { VpnManager(this) }
+    private var vpnStatusText: TextView? = null
+    private var vpnConnectButton: Button? = null
     private var statusTiles: LinearLayout? = null
 
     private val bg = Color.BLACK
@@ -141,7 +147,7 @@ class MainActivity : Activity() {
 
     private fun showTab() {
         when (tab) {
-            0 -> showScan(); 1 -> showLocationsIntro(); 2 -> showGuide(); else -> showPrivacy()
+            0 -> showScan(); 1 -> showVpn(); 2 -> showLocationsIntro(); 3 -> showGuide(); else -> showPrivacy()
         }
         content.alpha = 0f
         content.translationY = dp(14).toFloat()
@@ -185,8 +191,8 @@ class MainActivity : Activity() {
 
     private fun buildTabs() {
         tabBar.removeAllViews()
-        val icons = listOf(R.drawable.ic_nav_scan, R.drawable.ic_nav_locations, R.drawable.ic_nav_guide, R.drawable.ic_nav_privacy)
-        listOf(s.tabScan, s.tabLocations, s.tabGuide, s.tabPrivacy).forEachIndexed { i, label ->
+        val icons = listOf(R.drawable.ic_nav_scan, R.drawable.ic_nav_vpn, R.drawable.ic_nav_locations, R.drawable.ic_nav_guide, R.drawable.ic_nav_privacy)
+        listOf(s.tabScan, s.tabVpn, s.tabLocations, s.tabGuide, s.tabPrivacy).forEachIndexed { i, label ->
             val selected = i == tab
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -640,6 +646,232 @@ class MainActivity : Activity() {
         return c
     }
 
+
+    // ---------- VPN (real WireGuard connection) ----------
+    private fun showVpn() {
+        content.removeAllViews()
+        content.addView(heading(s.vpnTitle))
+        val statusCard = card(limeContainer)
+        vpnStatusText = text(if (vpnManager.isUp) s.vpnConnected else s.vpnDisconnected,
+            UiTokens.TITLE_S, onSurface, bold = true)
+        statusCard.addView(vpnStatusText)
+        val info = vpnManager.configInfo()
+        if (info?.firstPeer != null) {
+            statusCard.addView(gap(4))
+            statusCard.addView(body(s.vpnEndpoint(info.firstPeer!!.endpoint), UiTokens.BODY_S))
+            val bestLoc = lastLocations.firstOrNull { it.reachable }
+            if (bestLoc != null) {
+                val code = WgConfig.endpointCountryCode(info.firstPeer!!.endpointHost)
+                statusCard.addView(body(
+                    s.vpnBestCompare(countryName(bestLoc.location), code == bestLoc.location.code),
+                    UiTokens.BODY_S))
+            }
+        } else {
+            statusCard.addView(gap(4))
+            statusCard.addView(body(s.vpnNoConfig, UiTokens.BODY_S))
+        }
+        val statsText = body("", UiTokens.BODY_S)
+        statusCard.addView(statsText)
+        vpnConnectButton = Button(this).apply {
+            text = if (vpnManager.isUp) s.vpnDisconnect else s.vpnConnect
+            textSize = UiTokens.TITLE_S; typeface = fontBold; isAllCaps = false
+            setTextColor(Color.BLACK); background = ripple(Color.WHITE, 30)
+            minHeight = dp(60)
+            layoutParams = LinearLayout.LayoutParams(-1, dp(60))
+                .apply { setMargins(0, dp(UiTokens.GAP), 0, dp(UiTokens.GAP_S)) }
+            setOnClickListener { onConnectClicked(statsText) }
+        }
+        statusCard.addView(vpnConnectButton)
+        statusCard.addView(actionButton(s.vpnRefreshStats, primary = false) {
+            val st = vpnManager.statistics()
+            statsText.text = if (st != null) s.vpnStats(formatBytes(st.first), formatBytes(st.second)) else ""
+        })
+        content.addView(statusCard)
+
+        val importCard = card()
+        importCard.addView(body(s.vpnIntro, UiTokens.BODY, onSurface))
+        s.vpnSteps.forEachIndexed { i, step -> importCard.addView(stepRow(i + 1, step)) }
+        importCard.addView(gap(UiTokens.GAP_S))
+        importCard.addView(actionButton(s.vpnGetConfig, primary = true) {
+            runCatching {
+                startActivity(Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://windscribe.com/getconfig/wireguard")))
+            }
+        })
+        importCard.addView(gap(UiTokens.GAP_S))
+        val paste = EditText(this).apply {
+            hint = s.vpnPasteHint
+            setTextColor(onSurface); setHintTextColor(secondary)
+            typeface = fontRegular; textSize = UiTokens.BODY_S
+            background = shape(surfaceHi, UiTokens.RADIUS, outline)
+            setPadding(dp(UiTokens.CARD_PAD), dp(UiTokens.CARD_PAD), dp(UiTokens.CARD_PAD), dp(UiTokens.CARD_PAD))
+            minLines = 4; maxLines = 8
+            textDirection = View.TEXT_DIRECTION_LTR
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+        }
+        importCard.addView(paste)
+        val importMsg = body("", UiTokens.BODY_S)
+        importCard.addView(gap(UiTokens.GAP_S))
+        importCard.addView(actionButton(s.vpnSaveConfig, primary = true) {
+            runCatching { vpnManager.saveConfig(paste.text.toString()) }
+                .onSuccess { paste.setText(""); importMsg.text = s.vpnSaved; showVpn() }
+                .onFailure { importMsg.text = s.vpnInvalid(it.message ?: "") }
+        })
+        importCard.addView(gap(4))
+        importCard.addView(actionButton(s.vpnPickFile, primary = false) {
+            runCatching {
+                startActivityForResult(
+                    Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
+                    }, REQ_PICK_CONFIG)
+            }
+        })
+        if (vpnManager.hasConfig()) {
+            importCard.addView(gap(4))
+            importCard.addView(actionButton(s.vpnDeleteConfig, primary = false) {
+                vpnManager.deleteConfig(); importMsg.text = s.vpnDeleted; showVpn()
+            })
+        }
+        importCard.addView(importMsg)
+        content.addView(importCard)
+
+        // Split tunnelling
+        content.addView(heading(s.splitTitle))
+        val splitCard = card()
+        splitCard.addView(body(s.splitIntro, UiTokens.BODY, onSurface))
+        splitCard.addView(gap(UiTokens.GAP_S))
+        val modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val modes = listOf(
+            SplitMode.ALL to s.splitAll,
+            SplitMode.ONLY_SELECTED to s.splitOnly,
+            SplitMode.EXCEPT_SELECTED to s.splitExcept
+        )
+        modes.forEach { (mode, label) ->
+            val selected = vpnManager.splitMode == mode
+            modeRow.addView(Button(this).apply {
+                text = label; textSize = UiTokens.LABEL; typeface = fontBold; isAllCaps = false
+                setTextColor(if (selected) Color.BLACK else lime)
+                background = ripple(if (selected) lime else surfaceHi, 24, outline)
+                minHeight = dp(UiTokens.TOUCH)
+                setPadding(dp(6), dp(8), dp(6), dp(8))
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                    .apply { setMargins(dp(3), 0, dp(3), 0) }
+                setOnClickListener { vpnManager.splitMode = mode; showVpn() }
+            })
+        }
+        splitCard.addView(modeRow)
+        val countText = body(s.splitCount(vpnManager.splitApps.size), UiTokens.BODY_S)
+        splitCard.addView(gap(4))
+        splitCard.addView(countText)
+        if (vpnManager.splitMode != SplitMode.ALL) {
+            launcherApps().forEach { (label, pkg) ->
+                val rowBox = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(-1, -2)
+                        .apply { setMargins(0, dp(2), 0, dp(2)) }
+                }
+                val check = CheckBox(this).apply {
+                    isChecked = pkg in vpnManager.splitApps
+                    buttonTintList = ColorStateList.valueOf(lime)
+                    contentDescription = label
+                    layoutParams = LinearLayout.LayoutParams(dp(UiTokens.TOUCH), dp(UiTokens.TOUCH))
+                    setOnCheckedChangeListener { _, checked ->
+                        val cur = vpnManager.splitApps.toMutableSet()
+                        if (checked) cur.add(pkg) else cur.remove(pkg)
+                        vpnManager.splitApps = cur
+                        countText.text = s.splitCount(cur.size)
+                    }
+                }
+                rowBox.addView(check)
+                rowBox.addView(body(label, UiTokens.BODY, onSurface).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                    setOnClickListener { check.isChecked = !check.isChecked }
+                })
+                splitCard.addView(rowBox)
+            }
+        }
+        content.addView(splitCard)
+    }
+
+    private fun launcherApps(): List<Pair<String, String>> {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return runCatching {
+            packageManager.queryIntentActivities(intent, 0)
+                .map { it.loadLabel(packageManager).toString() to it.activityInfo.packageName }
+                .filter { it.second != packageName }
+                .distinctBy { it.second }
+                .sortedBy { it.first.lowercase() }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun formatBytes(bytes: Long): String = when {
+        bytes >= 1_000_000_000 -> String.format("%.2f GB", bytes / 1e9)
+        bytes >= 1_000_000 -> String.format("%.1f MB", bytes / 1e6)
+        bytes >= 1_000 -> String.format("%.1f KB", bytes / 1e3)
+        else -> "$bytes B"
+    }
+
+    private fun onConnectClicked(statsText: TextView) {
+        if (vpnManager.isUp) {
+            vpnConnectButton?.isEnabled = false
+            executor.execute {
+                runCatching { vpnManager.disconnect() }
+                runOnUiThread { if (tab == 1) showVpn() }
+            }
+            return
+        }
+        if (!vpnManager.hasConfig()) { showVpn(); return }
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            runCatching { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7) }
+        }
+        val prepare = VpnService.prepare(this)
+        if (prepare != null) {
+            startActivityForResult(prepare, REQ_VPN_PERMISSION)
+        } else {
+            doConnect(statsText)
+        }
+    }
+
+    private fun doConnect(statsText: TextView? = null) {
+        vpnStatusText?.text = s.vpnConnecting
+        vpnConnectButton?.isEnabled = false
+        executor.execute {
+            val result = runCatching { vpnManager.connect() }
+            runOnUiThread {
+                if (tab == 1) {
+                    if (result.isSuccess) showVpn()
+                    else {
+                        vpnStatusText?.text = s.vpnFailed(result.exceptionOrNull()?.message ?: "")
+                        vpnConnectButton?.isEnabled = true
+                    }
+                }
+            }
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        when (requestCode) {
+            REQ_VPN_PERMISSION -> if (resultCode == RESULT_OK) doConnect()
+            REQ_PICK_CONFIG -> {
+                val uri = data?.data ?: return
+                executor.execute {
+                    val text = runCatching {
+                        contentResolver.openInputStream(uri)?.bufferedReader()?.readText() ?: ""
+                    }.getOrDefault("")
+                    val saved = runCatching { vpnManager.saveConfig(text) }
+                    runOnUiThread {
+                        if (tab == 1) showVpn()
+                        if (saved.isFailure) vpnStatusText?.text =
+                            s.vpnInvalid(saved.exceptionOrNull()?.message ?: "")
+                    }
+                }
+            }
+        }
+    }
+
     private fun showLocationsIntro() {
         content.removeAllViews()
         content.addView(heading(s.locationsTitle))
@@ -795,6 +1027,11 @@ class MainActivity : Activity() {
             c.addView(body(item, UiTokens.BODY, onSurface))
             content.addView(c)
         }
+    }
+
+    private companion object {
+        const val REQ_VPN_PERMISSION = 41
+        const val REQ_PICK_CONFIG = 42
     }
 
     override fun onDestroy() {

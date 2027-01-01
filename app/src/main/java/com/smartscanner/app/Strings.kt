@@ -10,6 +10,7 @@ class Strings(val fa: Boolean) {
     val appSubtitle get() = if (fa) "بهترین لوکیشن و پروتکل \u2066Windscribe\u2069" else "Best Windscribe location & protocol"
     val langButton get() = if (fa) "EN" else "فا"
     val tabScan get() = if (fa) "اسکن" else "Scan"
+    val tabVpn get() = "VPN"
     val tabLocations get() = if (fa) "لوکیشن‌ها" else "Locations"
     val tabGuide get() = if (fa) "راهنما" else "Guide"
     val tabPrivacy get() = if (fa) "حریم خصوصی" else "Privacy"
@@ -96,14 +97,14 @@ class Strings(val fa: Boolean) {
 
     val privacyTitle get() = if (fa) "حریم خصوصی و امنیت" else "Privacy & security"
     val privacyItems: List<String> get() = if (fa) listOf(
-        "فقط دو دسترسی: اینترنت و وضعیت شبکه. بدون مخاطب، فایل، موقعیت، میکروفون یا دوربین.",
+        "دسترسی‌ها: اینترنت و وضعیت شبکه برای اسکن؛ اجرای پیش‌زمینه و نوتیفیکیشن برای VPN هنگام اتصال. بدون مخاطب، فایل، موقعیت، میکروفون یا دوربین. کانفیگ WireGuard و کلید خصوصی فقط رمزنگاری‌شده با Android Keystore روی گوشی می‌ماند و هرگز ارسال یا لاگ نمی‌شود.",
         "یادگیری هوشمند کاملاً روی گوشی است: سابقه اسکن‌ها فقط در حافظه خود برنامه ذخیره می‌شود، هیچ‌جا ارسال نمی‌شود و هر وقت بخواهی از تب اسکن پاکش می‌کنی. پشتیبان‌گیری ابری هم خاموش است.",
         "بدون ردیاب، تبلیغ یا آنالیتیکس؛ هیچ اطلاعاتی جمع‌آوری یا آپلود نمی‌شود.",
         "فقط با زدن «شروع اسکن» یا «تست نشت» به مقصدهای عمومی وصل می‌شود: Cloudflare (مسیر و سرعت)، ipapi.co/ipinfo.io (آی‌پی و ارائه‌دهنده) و میرورهای عمومی اوبونتو در کشورها (تخمین لوکیشن). این سرویس‌ها مثل هر وب‌سایتی آی‌پی تو را می‌بینند.",
         "همه اتصال‌های وب HTTPS هستند و ترافیک رمزنگاری‌نشده بسته است.",
         "برنامه مستقل است و وابستگی رسمی به Windscribe ندارد."
     ) else listOf(
-        "Only two permissions: Internet and network state. No contacts, files, location, microphone or camera.",
+        "Permissions: Internet and network state for scanning; foreground service and notifications for the VPN while connected. No contacts, files, location, microphone or camera. The WireGuard config and private key stay on the phone encrypted with Android Keystore, never sent or logged.",
         "Smart learning is fully on-device: scan history is stored only inside the app, never sent anywhere, and you can clear it anytime from the Scan tab. Cloud backup is off too.",
         "No trackers, ads or analytics; nothing is collected or uploaded.",
         "Only when you tap “Start smart scan” or “Leak test” does it contact public endpoints: Cloudflare (path & speed), ipapi.co/ipinfo.io (IP & ISP) and public Ubuntu mirrors per country (location estimate). Like any website, they see your IP.",
@@ -166,4 +167,52 @@ class Strings(val fa: Boolean) {
         LeakVerdict.VPN_OFF -> if (fa) "ℹ️ الان VPN روی گوشی فعال نیست؛ اول وصل شو، بعد تست نشت بگیر." else "ℹ️ No VPN is active on the phone right now; connect first, then run the leak test."
         LeakVerdict.UNKNOWN -> if (fa) "ℹ️ نتیجه قطعی نشد؛ اینترنت را بررسی کن و دوباره بزن." else "ℹ️ Inconclusive; check your connection and try again."
     }
+
+    // ---- Real WireGuard VPN (official config import) ----
+    val vpnTitle get() = if (fa) "اتصال واقعی VPN با WireGuard" else "Real VPN connection with WireGuard"
+    val vpnIntro get() = if (fa) "کانفیگ WireGuard را از صفحه رسمی Windscribe بگیر و اینجا وارد کن تا همین برنامه وصل شود. لاگین داخل برنامه نیست و کلید خصوصی فقط رمزنگاری‌شده روی گوشی می‌ماند. توجه: ساخت کانفیگ در Windscribe مخصوص حساب‌های پولی (Pro یا Build-a-Plan) است؛ کانفیگ استاندارد هر ارائه‌دهنده دیگری هم کار می‌کند."
+        else "Get a WireGuard config from the official Windscribe page and import it here to connect from this app. No in-app login; the private key stays encrypted on this phone only. Note: Windscribe config generation is a paid feature (Pro or Build-a-Plan); a standard config from any other provider works too."
+    val vpnSteps: List<String> get() = if (fa) listOf(
+        "دکمه پایین را بزن و در سایت رسمی Windscribe وارد حسابت شو.",
+        "لوکیشن پیشنهادی اسکن و پورت ۴۴۳ را انتخاب کن و Download Config را بزن.",
+        "فایل کانفیگ را اینجا انتخاب کن یا متنش را بچسبان و ذخیره کن.",
+        "«وصل شو» را بزن و اجازه VPN اندروید را تأیید کن."
+    ) else listOf(
+        "Tap the button below and sign in on the official Windscribe site.",
+        "Pick the scan-suggested location and port 443, then Download Config.",
+        "Choose the config file here, or paste its text and save.",
+        "Tap Connect and approve Android's VPN permission."
+    )
+    val vpnGetConfig get() = if (fa) "گرفتن کانفیگ از صفحه رسمی Windscribe" else "Get config from official Windscribe page"
+    val vpnPasteHint get() = if (fa) "متن کانفیگ WireGuard را اینجا بچسبان…" else "Paste the WireGuard config text here…"
+    val vpnSaveConfig get() = if (fa) "ذخیره کانفیگ" else "Save config"
+    val vpnPickFile get() = if (fa) "انتخاب فایل کانفیگ" else "Choose config file"
+    val vpnDeleteConfig get() = if (fa) "حذف کانفیگ ذخیره‌شده" else "Delete saved config"
+    val vpnSaved get() = if (fa) "کانفیگ ذخیره شد (رمزنگاری‌شده روی گوشی)." else "Config saved (encrypted on this phone)."
+    val vpnDeleted get() = if (fa) "کانفیگ حذف شد." else "Config deleted."
+    fun vpnInvalid(reason: String) = if (fa) "کانفیگ معتبر نیست: $reason" else "Invalid config: $reason"
+    val vpnNoConfig get() = if (fa) "هنوز کانفیگی وارد نشده است." else "No config imported yet."
+    fun vpnEndpoint(endpoint: String) = if (fa) "سرور کانفیگ: $endpoint" else "Config server: $endpoint"
+    fun vpnBestCompare(bestCountry: String, matches: Boolean) = when {
+        matches && fa -> "✅ سرور کانفیگ با بهترین لوکیشن اسکن ($bestCountry) یکی است."
+        matches -> "✅ Config server matches the best scan location ($bestCountry)."
+        fa -> "پیشنهاد اسکن: $bestCountry؛ اگر کانفیگت کشور دیگری است، برای همان کشور کانفیگ بگیر."
+        else -> "Scan suggests $bestCountry; if your config is another country, generate one for it."
+    }
+    val vpnConnect get() = if (fa) "وصل شو" else "Connect"
+    val vpnDisconnect get() = if (fa) "قطع کن" else "Disconnect"
+    val vpnConnected get() = if (fa) "🟢 VPN وصل است" else "🟢 VPN connected"
+    val vpnDisconnected get() = if (fa) "⚪ VPN قطع است" else "⚪ VPN disconnected"
+    val vpnConnecting get() = if (fa) "در حال اتصال…" else "Connecting…"
+    fun vpnFailed(reason: String) = if (fa) "اتصال نشد: $reason" else "Connection failed: $reason"
+    fun vpnStats(rx: String, tx: String) = if (fa) "دریافت: $rx • ارسال: $tx" else "Download: $rx • Upload: $tx"
+    val vpnRefreshStats get() = if (fa) "به‌روزرسانی آمار" else "Refresh stats"
+
+    val splitTitle get() = if (fa) "Split Tunnelling (انتخاب برنامه‌ها)" else "Split tunnelling (per-app)"
+    val splitIntro get() = if (fa) "مشخص کن کدام برنامه‌ها از VPN رد شوند. تغییر بعد از قطع و وصل دوباره اعمال می‌شود."
+        else "Choose which apps go through the VPN. Changes apply after reconnecting."
+    val splitAll get() = if (fa) "همه برنامه‌ها" else "All apps"
+    val splitOnly get() = if (fa) "فقط انتخاب‌شده‌ها" else "Only selected"
+    val splitExcept get() = if (fa) "همه به‌جز انتخاب‌شده‌ها" else "All except selected"
+    fun splitCount(n: Int) = if (fa) "${num(n)} برنامه انتخاب شده" else "$n apps selected"
 }
