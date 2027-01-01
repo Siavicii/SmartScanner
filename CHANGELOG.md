@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.1.3
+- WireGuard config guidance fixed after live verification on windscribe.com: the generator does list Dubai and Istanbul, named by city only — "Dubai - Khalifa" first, then "Istanbul - Lygos", then Europe. Ports 443 first, then 80, 53, 123; warning against 65142. (3.1.2 wrongly said Dubai/Türkiye were not in the list)
+
 ## 3.1.2
 - WireGuard config guidance corrected: Dubai/UAE and Türkiye are not in the Windscribe config generator, so config suggestions are limited to European locations the user marks as present in their account list; UAE/Türkiye remain only for the official app/extension path. Port 443 first, then 80, then 53
 

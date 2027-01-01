@@ -174,12 +174,12 @@ class Strings(val fa: Boolean) {
         else "Get a WireGuard config from the official Windscribe page and import it here to connect from this app. No in-app login; the private key stays encrypted on this phone only. Note: Windscribe config generation is a paid feature (Pro or Build-a-Plan); a standard config from any other provider works too."
     val vpnSteps: List<String> get() = if (fa) listOf(
         "دکمه پایین را بزن و در سایت رسمی Windscribe وارد حسابت شو.",
-        "در لیست کانفیگ سایت فقط کشورهایی را انتخاب کن که واقعاً در حسابت هست (معمولاً اروپایی مثل هلند/آلمان/فرانسه؛ دبی و ترکیه در لیست کانفیگ WireGuard نیستند و فقط برای برنامه رسمی/اکستنشن مطرح‌اند). اول پورت ۴۴۳ را بساز، نشد ۸۰ و بعد ۵۳؛ هر کانفیگ را جدا نگه دار.",
+        "در لیست کانفیگ سایت لوکیشن‌ها با اسم شهرند، بدون برچسب کشور: اول «Dubai - Khalifa»، نشد «Istanbul - Lygos»، بعد اروپا (مثل هلند/آلمان/فرانسه). اول پورت ۴۴۳ را بساز، نشد ۸۰، بعد ۵۳ و بعد ۱۲۳؛ پورت ۶۵۱۴۲ را نساز، روی شبکه محدود معمولاً بسته است. هر کانفیگ را جدا نگه دار.",
         "فایل کانفیگ را اینجا انتخاب کن یا متنش را بچسبان و ذخیره کن.",
         "«وصل شو» را بزن و اجازه VPN اندروید را تأیید کن."
     ) else listOf(
         "Tap the button below and sign in on the official Windscribe site.",
-        "Only pick countries actually in your account config list (usually European, e.g. Netherlands/Germany/France; Dubai and Türkiye are not in the WireGuard config list and only apply to the official app/extension). Generate port 443 first, then 80, then 53; keep each config.",
+        "Locations in the site config list use city names with no country label: try “Dubai - Khalifa” first, then “Istanbul - Lygos”, then Europe (e.g. Netherlands/Germany/France). Generate port 443 first, then 80, then 53, then 123; avoid port 65142, usually blocked on restricted networks. Keep each config.",
         "Choose the config file here, or paste its text and save.",
         "Tap Connect and approve Android's VPN permission."
     )
@@ -266,16 +266,16 @@ class Strings(val fa: Boolean) {
         else -> if (fa) "اتصال نشد: $raw" else "Connection failed: $raw"
     }
 
-    fun vpnHighPortWarning(port: Int) = if (fa) "⚠️ پورت کانفیگ ${num(port)} است؛ پورت‌های بالای UDP روی شبکه‌های محدود معمولاً بسته‌اند. از سایت رسمی برای یک کشور اروپایی که در لیست کانفیگ حسابت هست (مثل هلند/آلمان/فرانسه؛ دبی و ترکیه در لیست کانفیگ WireGuard نیستند) کانفیگ با پورت ۴۴۳ بساز، نشد ۸۰ و بعد ۵۳."
-        else "⚠️ Config port is $port; high UDP ports are usually blocked on restricted networks. Generate a config for a European country in your account list (e.g. Netherlands/Germany/France; Dubai and Türkiye are not in the WireGuard config list) on port 443, then 80, then 53."
+    fun vpnHighPortWarning(port: Int) = if (fa) "⚠️ پورت کانفیگ ${num(port)} است؛ پورت‌های بالای UDP (مثل ۶۵۱۴۲) روی شبکه‌های محدود معمولاً بسته‌اند. از سایت رسمی اول برای «Dubai - Khalifa»، نشد «Istanbul - Lygos»، بعد اروپا کانفیگ با پورت ۴۴۳ بساز، نشد ۸۰، بعد ۵۳ و بعد ۱۲۳."
+        else "⚠️ Config port is $port; high UDP ports (like 65142) are usually blocked on restricted networks. Generate a config for “Dubai - Khalifa” first, then “Istanbul - Lygos”, then Europe, on port 443, then 80, then 53, then 123."
     fun vpnHandshakeAge(seconds: Long) = if (fa) "آخرین هندشیک: ${num(seconds)} ثانیه پیش" else "Last handshake: ${seconds}s ago"
     val vpnNoHandshakeYet get() = if (fa) "هنوز هندشیکی انجام نشده؛ اتصال واقعی نیست." else "No handshake yet; not really connected."
     val vpnZeroDownload get() = if (fa) "⚠️ دانلود صفر مانده؛ هندشیک/ترافیک واقعی نیست. پورت ۴۴۳ یا ۵۳ و کشور نزدیک را امتحان کن، یا مسیر Stealth/WStunnel/اکستنشن را برو."
         else "⚠️ Download is still zero; no real handshake/traffic. Try port 443 or 53 with a near country, or the Stealth/WStunnel/extension path."
 
     val wgLocationsTitle get() = if (fa) "چه لوکیشن‌هایی در لیست کانفیگ حسابت هست؟" else "Which locations are in your config list?"
-    val wgLocationsNote get() = if (fa) "فقط همان‌ها را علامت بزن تا پیشنهاد کانفیگ WireGuard از بینشان باشد. ترکیه و امارات برای کانفیگ نیستند؛ فقط برنامه رسمی/اکستنشن."
-        else "Mark only those, so the WireGuard config suggestion comes from them. Türkiye/UAE are not for configs; official app/extension only."
-    fun wgSuggestedConfig(country: String) = if (fa) "پیشنهاد کانفیگ WireGuard: $country با پورت ۴۴۳، نشد ۸۰، نشد ۵۳"
-        else "Suggested WireGuard config: $country on port 443, then 80, then 53"
+    val wgLocationsNote get() = if (fa) "فقط همان‌ها را علامت بزن تا پیشنهاد کانفیگ WireGuard از بینشان باشد. در سایت اسمشان «Dubai - Khalifa» و «Istanbul - Lygos» است (اسم شهر، بدون برچسب کشور)؛ اول دبی، بعد استانبول، بعد اروپا."
+        else "Mark only those, so the WireGuard config suggestion comes from them. On the site they are named “Dubai - Khalifa” and “Istanbul - Lygos” (city names, no country label); Dubai first, then Istanbul, then Europe."
+    fun wgSuggestedConfig(country: String) = if (fa) "پیشنهاد کانفیگ WireGuard: $country با پورت ۴۴۳، نشد ۸۰، نشد ۵۳، نشد ۱۲۳ (۶۵۱۴۲ نه)"
+        else "Suggested WireGuard config: $country on port 443, then 80, then 53, then 123 (not 65142)"
 }

@@ -807,8 +807,8 @@ class MainActivity : Activity() {
         importCard.addView(gap(UiTokens.GAP_S))
         importCard.addView(body(s.wgLocationsTitle, UiTokens.BODY, onSurface))
         importCard.addView(body(s.wgLocationsNote, UiTokens.BODY_S))
-        val wgCodes = listOf("NL", "DE", "FR", "CH", "AT", "PL", "SE", "GB")
-        val selectedWg = prefs.getStringSet("wg_locations", wgCodes.toSet()) ?: wgCodes.toSet()
+        val wgCodes = listOf("AE", "TR", "NL", "DE", "FR", "CH", "AT", "PL", "SE", "GB")
+        val selectedWg = prefs.getStringSet("wg_locations_v313", wgCodes.toSet()) ?: wgCodes.toSet()
         var rowBox = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         wgCodes.forEachIndexed { i, code ->
             if (i % 4 == 0 && i > 0) {
@@ -828,19 +828,30 @@ class MainActivity : Activity() {
                     .apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
                 isSelected = selected
                 setOnClickListener {
-                    val cur = (prefs.getStringSet("wg_locations", wgCodes.toSet())
+                    val cur = (prefs.getStringSet("wg_locations_v313", wgCodes.toSet())
                         ?: wgCodes.toSet()).toMutableSet()
                     if (code in cur) cur.remove(code) else cur.add(code)
-                    prefs.edit().putStringSet("wg_locations", cur).apply()
+                    prefs.edit().putStringSet("wg_locations_v313", cur).apply()
                     showVpn()
                 }
             })
         }
         importCard.addView(rowBox)
-        val suggestedWg = lastLocations.firstOrNull {
-            it.reachable && it.location.code in selectedWg
-        }?.location ?: Locations.all.first { it.code in selectedWg || it.code == "NL" }
-        importCard.addView(body(s.wgSuggestedConfig(countryName(suggestedWg)),
+        // Config-list priority verified live on windscribe.com: the generator
+        // names them by city only — "Dubai - Khalifa" first, then
+        // "Istanbul - Lygos", then Europe.
+        val suggestedWg = listOf("AE", "TR").firstOrNull { it in selectedWg }
+            ?.let { code -> Locations.all.first { it.code == code } }
+            ?: lastLocations.firstOrNull {
+                it.reachable && it.location.code in selectedWg
+            }?.location
+            ?: Locations.all.first { it.code in selectedWg || it.code == "NL" }
+        val suggestedName = when (suggestedWg.code) {
+            "AE" -> "Dubai - Khalifa"
+            "TR" -> "Istanbul - Lygos"
+            else -> countryName(suggestedWg)
+        }
+        importCard.addView(body(s.wgSuggestedConfig(suggestedName),
             UiTokens.BODY, lime))
         importCard.addView(gap(UiTokens.GAP_S))
         val paste = EditText(this).apply {

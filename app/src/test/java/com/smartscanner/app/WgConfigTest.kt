@@ -74,6 +74,21 @@ class WgConfigTest {
         assertTrue(Strings(false).vpnSteps.size >= 3)
     }
 
+    @Test fun configGuideNamesDubaiThenIstanbul() {
+        // Verified live on windscribe.com: city names, no country label.
+        for (s in listOf(Strings(true), Strings(false))) {
+            val steps = s.vpnSteps.joinToString(" ")
+            assertTrue(steps.contains("Dubai - Khalifa"))
+            assertTrue(steps.contains("Istanbul - Lygos"))
+            assertTrue(steps.indexOf("Dubai - Khalifa") < steps.indexOf("Istanbul - Lygos"))
+            assertTrue(steps.contains("65142") || steps.contains("۶۵۱۴۲"))
+            assertTrue(s.wgLocationsNote.contains("Dubai - Khalifa"))
+            assertTrue(s.vpnHighPortWarning(65142).contains("Dubai - Khalifa"))
+            assertTrue(s.wgSuggestedConfig("Dubai - Khalifa").contains("123") ||
+                s.wgSuggestedConfig("Dubai - Khalifa").contains("۱۲۳"))
+        }
+    }
+
     @Test fun parsesConfigWithBomAndCrlf() {
         val info = WgConfig.parse("\uFEFF" + sample().replace("\n", "\r\n"))
         assertEquals(443, info.firstPeer!!.endpointPort)
