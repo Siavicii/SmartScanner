@@ -1039,8 +1039,7 @@ class MainActivity : Activity() {
                     msg.text = s.ovpnInvalid; return@runOnUiThread }
                 val file = java.io.File(cacheDir, "smartscanner.ovpn")
                 runCatching { file.writeText(tcpText) }
-                val uri = androidx.core.content.FileProvider.getUriForFile(
-                    this, packageName + ".fileprovider", file)
+                val uri = Uri.parse("content://" + packageName + ".fileprovider/smartscanner.ovpn")
                 val intent = Intent(Intent.ACTION_VIEW).apply {
                     setDataAndType(uri, "application/x-openvpn-profile")
                     setPackage("de.blinkt.openvpn")
